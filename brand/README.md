@@ -4,9 +4,9 @@
 
 | File | Use | Size budget |
 |------|-----|-------------|
-| [`logo.svg`](./logo.svg) / [`logo-mark.svg`](./logo-mark.svg) | README / vector (preferred in docs) | keep tiny |
-| [`icon-512.png`](./icon-512.png) | Square mark for avatar / README fallback | **≤ 20 KB** |
-| [`social-preview.jpg`](./social-preview.jpg) | GitHub Social preview upload | **≤ 20 KB** |
+| [`logo.svg`](./logo.svg) / [`logo-mark.svg`](./logo-mark.svg) | Inline vector mark (docs / compact use) | keep tiny |
+| [`icon-512.png`](./icon-512.png) | Square mark for avatar / GitHub profile | **≤ 20 KB** |
+| [`social-preview.jpg`](./social-preview.jpg) | README hero poster + GitHub Social preview upload | **≤ 20 KB** |
 
 ## GitHub UI (manual)
 

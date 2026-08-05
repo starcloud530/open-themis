@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="./brand/logo.svg" alt="Themis" width="96" height="96" />
+<img src="./brand/social-preview.jpg" alt="Themis — 评测闸门驱动的开源 AI 客服框架" width="100%" />
 
 # Themis
 

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="./brand/logo.svg" alt="Themis" width="96" height="96" />
+<img src="./brand/social-preview.jpg" alt="Themis — Eval-gated AI Customer Service Framework" width="100%" />
 
 # Themis
 
