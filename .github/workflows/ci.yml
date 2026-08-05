@@ -21,13 +21,23 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Smoke native bindings
+        run: |
+          node --input-type=module -e "import '@ladybugdb/core'; console.log('ladybug ok')"
+          node --input-type=module -e "import '@zvec/zvec'; console.log('zvec ok')"
+
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Unit & integration tests
-        # vitest.config.ts uses pool=forks + maxWorkers=2 when CI=true to avoid
-        # tinypool ERR_IPC_CHANNEL_CLOSED with native RAG/store workers.
-        run: pnpm test
+      # Split native-heavy suites so a worker death cannot abort the whole run
+      # with an opaque tinypool ERR_IPC_CHANNEL_CLOSED (see vitest.config.ts).
+      - name: Unit tests (non-native)
+        run: pnpm vitest run --exclude 'packages/rag/**' --exclude 'packages/store/**'
+        env:
+          CI: true
+
+      - name: Native integration tests (rag + store)
+        run: pnpm vitest run packages/rag packages/store
         env:
           CI: true
 
