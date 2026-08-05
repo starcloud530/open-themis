@@ -30,15 +30,10 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      # Split native-heavy suites so a worker death cannot abort the whole run
-      # with an opaque tinypool ERR_IPC_CHANNEL_CLOSED (see vitest.config.ts).
-      - name: Unit tests (non-native)
-        run: pnpm vitest run --exclude 'packages/rag/**' --exclude 'packages/store/**'
-        env:
-          CI: true
-
-      - name: Native integration tests (rag + store)
-        run: pnpm vitest run packages/rag packages/store
+      # vitest.config.ts excludes Ladybug/zvec e2e on CI (native process death →
+      # ERR_IPC_CHANNEL_CLOSED). Store + lightweight rag units still run.
+      - name: Unit & integration tests
+        run: pnpm test
         env:
           CI: true
 
