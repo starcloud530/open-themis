@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Cable, Shield } from "lucide-react";
 import { getApiBase, USE_MOCK, healthCheck } from "@/lib/api";
 import { useGroup } from "@/lib/group-context";
+import { useI18n } from "@/lib/i18n-provider";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,7 @@ function isTabId(value: string): value is TabId {
 
 export function SettingsPageClient() {
   const { groupId, groupLabel } = useGroup();
+  const { t } = useI18n();
   const [tab, setTab] = useState<TabId>("connection");
   const [health, setHealth] = useState<{ ok: boolean } | null>(null);
   const [apiBase, setApiBase] = useState("…");
@@ -43,15 +45,15 @@ export function SettingsPageClient() {
   };
 
   const tabs: TabItem<TabId>[] = [
-    { id: "connection", label: "连接", icon: <Cable className="h-4 w-4" /> },
-    { id: "policy", label: "组策略", icon: <Shield className="h-4 w-4" /> },
+    { id: "connection", label: t("settings.tab.connection"), icon: <Cable className="h-4 w-4" /> },
+    { id: "policy", label: t("settings.tab.policy"), icon: <Shield className="h-4 w-4" /> },
   ];
 
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader
-        title="设置"
-        description={`${groupLabel}（${groupId}）— Playground / Ops 控制台预览：连接与组策略`}
+        title={t("settings.title")}
+        description={t("settings.description", { groupLabel, groupId })}
       />
 
       {error && (
@@ -73,26 +75,28 @@ export function SettingsPageClient() {
       <div className={cn(tab === "connection" ? "animate-fade-in space-y-6" : "hidden")}>
         <Card>
           <CardHeader>
-            <CardTitle>API 连接</CardTitle>
-            <CardDescription>
-              局域网访问时自动使用当前主机 :8080；本机开发可用 NEXT_PUBLIC_THEMIS_API
-            </CardDescription>
+            <CardTitle>{t("settings.connection.title")}</CardTitle>
+            <CardDescription>{t("settings.connection.description")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">实际后端地址</span>
+              <span className="text-muted-foreground">{t("settings.connection.apiBase")}</span>
               <code className="rounded bg-muted px-2 py-0.5">{apiBase}</code>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">数据模式</span>
+              <span className="text-muted-foreground">{t("settings.connection.dataMode")}</span>
               <Badge variant={USE_MOCK ? "warning" : "success"}>
-                {USE_MOCK ? "Mock（默认）" : "真实 API"}
+                {USE_MOCK ? t("settings.connection.mock") : t("settings.connection.realApi")}
               </Badge>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">健康检查</span>
+              <span className="text-muted-foreground">{t("settings.connection.health")}</span>
               <Badge variant={health?.ok ? "success" : "destructive"}>
-                {health === null ? "检测中…" : health.ok ? "正常" : "不可用"}
+                {health === null
+                  ? t("settings.connection.healthChecking")
+                  : health.ok
+                    ? t("settings.connection.healthOk")
+                    : t("settings.connection.healthFail")}
               </Badge>
             </div>
           </CardContent>
@@ -100,12 +104,10 @@ export function SettingsPageClient() {
 
         <Card>
           <CardHeader>
-            <CardTitle>切换真实 API</CardTitle>
+            <CardTitle>{t("settings.switchApi.title")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
-            <p>
-              在 <code>.env.local</code> 中设置：
-            </p>
+            <p>{t("settings.switchApi.hint")}</p>
             <pre className="rounded-lg bg-muted p-3 text-xs">
               {`NEXT_PUBLIC_USE_MOCK=0
 NEXT_PUBLIC_THEMIS_API=http://localhost:8080`}

@@ -3,7 +3,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Save } from "lucide-react";
 import type { GroupConfig } from "@themis/contracts";
-import { formatApiError, getGroupConfig, updateGroupConfig } from "@/lib/api";
+import {
+  ApiRequestError,
+  formatApiError,
+  getGroupConfig,
+  updateGroupConfig,
+} from "@/lib/api";
+import {
+  applyForm,
+  configToForm,
+  mapApiIssuesToFieldErrors,
+  type FieldErrors,
+  type PolicyFormState,
+  validatePolicyForm,
+  validatePolicyPayload,
+} from "@/lib/group-config-validation";
+import { useI18n } from "@/lib/i18n-provider";
 import type { GroupId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -12,78 +27,9 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 
-function linesToArray(text: string): string[] {
-  return text
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-function arrayToLines(arr: string[] | undefined): string {
-  return (arr ?? []).join("\n");
-}
-
-type FormState = {
-  translate: boolean;
-  intercept: boolean;
-  guard: boolean;
-  system_prompt_suffix: string;
-  max_retries: number;
-  require_evidence: boolean;
-  intercept_blacklist: string;
-  intercept_whitelist: string;
-  to_human_patterns: string;
-  forbid_commitments: boolean;
-  guard_blacklist: string;
-};
-
-function configToForm(cfg: GroupConfig): FormState {
-  return {
-    translate: cfg.components.translate,
-    intercept: cfg.components.intercept,
-    guard: cfg.components.guard,
-    system_prompt_suffix: cfg.agent.system_prompt_suffix ?? "",
-    max_retries: cfg.agent.gate.max_retries,
-    require_evidence: cfg.agent.gate.require_evidence,
-    intercept_blacklist: arrayToLines(cfg.intercept.blacklist),
-    intercept_whitelist: arrayToLines(cfg.intercept.whitelist),
-    to_human_patterns: arrayToLines(cfg.intercept.to_human_patterns),
-    forbid_commitments: cfg.guard.forbid_commitments,
-    guard_blacklist: arrayToLines(cfg.guard.blacklist),
-  };
-}
-
-function applyForm(base: GroupConfig, form: FormState, groupId: GroupId): GroupConfig {
-  return {
-    ...base,
-    meta: { ...base.meta, group_id: groupId },
-    components: {
-      ...base.components,
-      translate: form.translate,
-      intercept: form.intercept,
-      guard: form.guard,
-    },
-    agent: {
-      ...base.agent,
-      system_prompt_suffix: form.system_prompt_suffix,
-      gate: {
-        ...base.agent.gate,
-        max_retries: form.max_retries,
-        require_evidence: form.require_evidence,
-      },
-    },
-    intercept: {
-      ...base.intercept,
-      blacklist: linesToArray(form.intercept_blacklist),
-      whitelist: linesToArray(form.intercept_whitelist),
-      to_human_patterns: linesToArray(form.to_human_patterns),
-    },
-    guard: {
-      ...base.guard,
-      forbid_commitments: form.forbid_commitments,
-      blacklist: linesToArray(form.guard_blacklist),
-    },
-  };
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="text-xs text-destructive">{message}</p>;
 }
 
 function ToggleRow({
@@ -129,14 +75,24 @@ export function GroupPolicyTab({
   onError: (message: string | null) => void;
 }) {
   const { toast } = useToast();
+  const { t, locale } = useI18n();
   const [loaded, setLoaded] = useState<GroupConfig | null>(null);
-  const [form, setForm] = useState<FormState | null>(null);
+  const [form, setForm] = useState<PolicyFormState | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+
+  const formatSavedTime = (date: Date) =>
+    date.toLocaleString(locale === "zh" ? "zh-CN" : "en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
 
   const load = useCallback(async () => {
     setLoading(true);
     onError(null);
+    setFieldErrors({});
     try {
       const cfg = await getGroupConfig(groupId);
       setLoaded(cfg);
@@ -157,16 +113,55 @@ export function GroupPolicyTab({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!loaded || !form) return;
+
+    const clientErrors = validatePolicyForm(form, t);
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      onError(t("validation.form"));
+      toast(t("validation.form"), "error");
+      return;
+    }
+
+    const payload = applyForm(loaded, form, groupId);
+    const schemaErrors = validatePolicyPayload(payload, t);
+    if (Object.keys(schemaErrors).length > 0) {
+      setFieldErrors(schemaErrors);
+      onError(t("validation.form"));
+      toast(t("validation.form"), "error");
+      return;
+    }
+
     setSaving(true);
     onError(null);
+    setFieldErrors({});
     try {
-      const payload = applyForm(loaded, form, groupId);
       const saved = await updateGroupConfig(groupId, payload);
       setLoaded(saved);
       setForm(configToForm(saved));
-      toast("组策略已保存", "success");
+      setLastSavedAt(new Date());
+      toast(t("policy.savedToast"), "success");
     } catch (err) {
-      onError(formatApiError(err));
+      if (err instanceof ApiRequestError && err.status === 400) {
+        const body = err.body;
+        if (
+          typeof body === "object" &&
+          body !== null &&
+          "issues" in body &&
+          Array.isArray((body as { issues: unknown }).issues)
+        ) {
+          const apiFieldErrors = mapApiIssuesToFieldErrors(
+            (body as { issues: Array<{ path?: (string | number)[]; message?: string }> }).issues,
+            t,
+          );
+          if (Object.keys(apiFieldErrors).length > 0) {
+            setFieldErrors(apiFieldErrors);
+          }
+        }
+        onError(t("validation.api"));
+        toast(t("validation.api"), "error");
+      } else {
+        onError(formatApiError(err));
+      }
     } finally {
       setSaving(false);
     }
@@ -180,25 +175,25 @@ export function GroupPolicyTab({
     <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>组件开关</CardTitle>
-          <CardDescription>components.* — 关闭后外层流水线会跳过该步骤</CardDescription>
+          <CardTitle>{t("policy.components.title")}</CardTitle>
+          <CardDescription>{t("policy.components.description")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2 sm:grid-cols-3">
           <ToggleRow
             label="translate"
-            description="翻译组件"
+            description={t("policy.components.translate")}
             checked={form.translate}
             onChange={(v) => setForm({ ...form, translate: v })}
           />
           <ToggleRow
             label="intercept"
-            description="拦截组件"
+            description={t("policy.components.intercept")}
             checked={form.intercept}
             onChange={(v) => setForm({ ...form, intercept: v })}
           />
           <ToggleRow
             label="guard"
-            description="输出护栏"
+            description={t("policy.components.guard")}
             checked={form.guard}
             onChange={(v) => setForm({ ...form, guard: v })}
           />
@@ -207,8 +202,8 @@ export function GroupPolicyTab({
 
       <Card>
         <CardHeader>
-          <CardTitle>Agent</CardTitle>
-          <CardDescription>system_prompt_suffix 与 hard gate</CardDescription>
+          <CardTitle>{t("policy.agent.title")}</CardTitle>
+          <CardDescription>{t("policy.agent.description")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
@@ -230,10 +225,20 @@ export function GroupPolicyTab({
                 min={0}
                 step={1}
                 value={form.max_retries}
-                onChange={(e) =>
-                  setForm({ ...form, max_retries: Number.parseInt(e.target.value, 10) || 0 })
-                }
+                onChange={(e) => {
+                  setForm({ ...form, max_retries: e.target.value });
+                  if (fieldErrors.max_retries) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.max_retries;
+                      return next;
+                    });
+                  }
+                }}
+                className={cn(fieldErrors.max_retries && "border-destructive ring-destructive/30")}
+                aria-invalid={fieldErrors.max_retries ? true : undefined}
               />
+              <FieldError message={fieldErrors.max_retries} />
             </div>
             <ToggleRow
               label="require_evidence"
@@ -247,8 +252,8 @@ export function GroupPolicyTab({
 
       <Card>
         <CardHeader>
-          <CardTitle>Intercept</CardTitle>
-          <CardDescription>每行一条规则；空行忽略</CardDescription>
+          <CardTitle>{t("policy.intercept.title")}</CardTitle>
+          <CardDescription>{t("policy.intercept.description")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-3">
           <div className="space-y-1.5">
@@ -260,6 +265,7 @@ export function GroupPolicyTab({
               onChange={(e) => setForm({ ...form, intercept_blacklist: e.target.value })}
               className="font-mono text-xs"
             />
+            <FieldError message={fieldErrors.intercept_blacklist} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="intercept_whitelist">whitelist</Label>
@@ -270,6 +276,7 @@ export function GroupPolicyTab({
               onChange={(e) => setForm({ ...form, intercept_whitelist: e.target.value })}
               className="font-mono text-xs"
             />
+            <FieldError message={fieldErrors.intercept_whitelist} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="to_human_patterns">to_human_patterns</Label>
@@ -280,14 +287,15 @@ export function GroupPolicyTab({
               onChange={(e) => setForm({ ...form, to_human_patterns: e.target.value })}
               className="font-mono text-xs"
             />
+            <FieldError message={fieldErrors.to_human_patterns} />
           </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Guard</CardTitle>
-          <CardDescription>输出承诺禁令与黑名单</CardDescription>
+          <CardTitle>{t("policy.guard.title")}</CardTitle>
+          <CardDescription>{t("policy.guard.description")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <ToggleRow
@@ -297,7 +305,7 @@ export function GroupPolicyTab({
             onChange={(v) => setForm({ ...form, forbid_commitments: v })}
           />
           <div className="space-y-1.5">
-            <Label htmlFor="guard_blacklist">guard.blacklist（每行一条）</Label>
+            <Label htmlFor="guard_blacklist">{t("policy.guard.blacklistLabel")}</Label>
             <Textarea
               id="guard_blacklist"
               rows={4}
@@ -305,17 +313,23 @@ export function GroupPolicyTab({
               onChange={(e) => setForm({ ...form, guard_blacklist: e.target.value })}
               className="font-mono text-xs"
             />
+            <FieldError message={fieldErrors.guard_blacklist} />
           </div>
         </CardContent>
       </Card>
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-end">
+        {lastSavedAt && (
+          <p className="text-xs text-muted-foreground sm:mr-auto">
+            {t("policy.updatedAt", { time: formatSavedTime(lastSavedAt) })}
+          </p>
+        )}
         <Button type="button" variant="outline" onClick={() => void load()} disabled={saving}>
-          重新加载
+          {t("policy.reload")}
         </Button>
         <Button type="submit" disabled={saving}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          保存组策略
+          {t("policy.save")}
         </Button>
       </div>
     </form>

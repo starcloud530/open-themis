@@ -4,7 +4,7 @@
 
 Themis 配置由仓库根 `config.example.yaml` 与每组 `assets/{groupId}/config.yaml` deep-merge 组成。本地秘密文件：`config.local.yaml`（gitignore）。
 
-**当前：** 编辑磁盘 YAML，或使用 **S1 预览工具**（[epic #14](https://github.com/starcloud530/open-themis/issues/14)）：[开发者 playground / 运维控制台（预览）](../../../apps/web/README.md) 的 `GET`/`PUT /v1/group/config` 会校验并将组策略写入 `assets/{groupId}/config.yaml`。API 鉴权见 [#19](https://github.com/starcloud530/open-themis/issues/19)。
+**当前：** 编辑磁盘 YAML，或使用 **S1 预览工具**（[epic #14](https://github.com/starcloud530/open-themis/issues/14)）：[开发者 playground / 运维控制台（预览）](../../../apps/web/README.md) 的 `GET`/`PUT /v1/group/config` 会校验并将组策略写入 `assets/{groupId}/config.yaml`。可选 Bearer 鉴权：`THEMIS_WEB_TOKEN`（[#19](https://github.com/starcloud530/open-themis/issues/19)）。
 
 ## 快速复制
 
@@ -12,7 +12,7 @@ Themis 配置由仓库根 `config.example.yaml` 与每组 `assets/{groupId}/conf
 cp config.example.yaml config.local.yaml
 ```
 
-或通过环境变量：`THEMIS_CONFIG`、`THEMIS_LLM_API_KEY`、`THEMIS_LLM_BASE_URL`、`THEMIS_LLM_MODEL` 等。
+或通过环境变量：`THEMIS_CONFIG`、`THEMIS_LLM_API_KEY`、`THEMIS_LLM_BASE_URL`、`THEMIS_LLM_MODEL`、`THEMIS_WEB_TOKEN` 等。
 
 默认 **mock** provider，零外部依赖即可跑通 CLI 与 mock P0。产品快速开始（`pnpm demo`）须在 `config.local.yaml` 配置真实 `llm` + `embedding`。
 
@@ -138,10 +138,28 @@ PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfi
 | 热更新 | **进程内：** 缓存立即生效 — 后续 `resolve` / `GET` / `reply` 无需重启即可读到新配置 |
 | 冷启动 | **进程重启：** 新 resolver 从磁盘加载（`assets/{groupId}/config.yaml` 与全局配置 deep-merge） |
 | 密钥 | **不暴露** — `GroupConfig` 无 `llm.api_key` / `embedding.api_key`；`PUT` 不会写入全局密钥字段 |
-| 鉴权 | S1 开放；[#19](https://github.com/starcloud530/open-themis/issues/19) 收紧 |
+| 鉴权 | 设置 `THEMIS_WEB_TOKEN` 后 `PUT` 需 `Authorization: Bearer <token>`；未设置则开放（本地 / CI）。Web 端：`NEXT_PUBLIC_THEMIS_WEB_TOKEN` |
 | UI | Settings：当前为连接配置；组策略编辑 [#15](https://github.com/starcloud530/open-themis/issues/15) |
 
 启动时从磁盘加载 `assets/{groupId}/config.yaml`。`PUT` 会更新进程内缓存**并**覆盖组文件，重启后仍保留变更。
+
+### Web 管理台 token（`THEMIS_WEB_TOKEN`）
+
+可选共享密钥，用于**写操作**管理 API（组配置、知识库增删、话术模板、评测用例等）。**未设置或为空**时不校验 — 本地开发与 CI 行为不变。
+
+| 变量 | 位置 | 说明 |
+|------|------|------|
+| `THEMIS_WEB_TOKEN` | 服务端（`apps/server`） | 设置后对管理写接口启用 Bearer 鉴权 |
+| `NEXT_PUBLIC_THEMIS_WEB_TOKEN` | Web（`apps/web`） | 写请求携带 `Authorization: Bearer …`，须与服务端 token 一致 |
+
+示例：
+
+```bash
+export THEMIS_WEB_TOKEN=change-me-in-production
+export NEXT_PUBLIC_THEMIS_WEB_TOKEN=change-me-in-production
+```
+
+`GET` 接口（健康检查、回复、组配置读取、会话、轨迹等）保持开放，供 playground 只读访问。
 
 ## Docker Compose
 

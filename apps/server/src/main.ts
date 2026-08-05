@@ -18,6 +18,7 @@ const app = createApp(runtime.deps, {
   traceQuery: runtime.traceQuery,
   admin: runtime,
   groupConfigAdmin: runtime.groupConfig,
+  webToken: process.env.THEMIS_WEB_TOKEN?.trim() || undefined,
   listGroups: () =>
     discoverAssetGroups(assetsDir).map((id) => {
       const meta = runtime.groupConfig(id).meta;

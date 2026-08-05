@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createChannelApp, type ChannelAppOpts } from "@themis/channel";
+import { createChannelApp, createWebAuthMiddleware, type ChannelAppOpts } from "@themis/channel";
 import type { ThemisDeps } from "@themis/contracts";
 import type { RagStorage } from "@themis/rag";
 import { registerEvalRoutes, type EvalAdminOpts } from "./eval-routes.js";
@@ -38,7 +38,8 @@ export function createApp(deps: ThemisDeps, opts: ServerAppOpts = {}) {
 
   if (opts.eval) {
     const evalApp = new Hono();
-    registerEvalRoutes(evalApp, opts.eval, deps);
+    const webAuth = createWebAuthMiddleware(opts.webToken);
+    registerEvalRoutes(evalApp, opts.eval, deps, webAuth);
     app.route("/", evalApp);
   }
 

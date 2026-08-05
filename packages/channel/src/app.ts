@@ -20,6 +20,7 @@ import { searchTemplateFamilies } from "@themis/harness";
 import type { TraceQuery } from "@themis/trace-record";
 import { apiFail, apiOk, toReplyApiData, toV0ResponseData } from "./envelope.js";
 import { v0CustomerServiceRequestSchema, v0ToReplyRequest } from "./v0-compat.js";
+import { createWebAuthMiddleware } from "./web-auth.js";
 
 export type GroupSummary = { id: string; label?: string };
 
@@ -28,8 +29,10 @@ export interface ChannelAppOpts {
   traceQuery?: TraceQuery;
   /** 可用业务线列表（assets 发现 + 展示名）；未注入时 GET /v1/groups 返回 501 */
   listGroups?: () => GroupSummary[] | Promise<GroupSummary[]>;
-  /** 管理台组配置读写（磁盘 resolver 的 upsert 会写 assets/）；未注入时返回 501。Auth TBD #19 */
+  /** 管理台组配置读写（磁盘 resolver 的 upsert 会写 assets/）；未注入时返回 501 */
   groupConfigAdmin?: MutableGroupConfigResolver;
+  /** 管理台写操作 Bearer 鉴权；未设置时不校验（本地 / CI） */
+  webToken?: string;
   /** 管理台知识库/话术库读写；未注入时 admin 端点返回 501 */
   admin?: {
     store: Store;
@@ -117,6 +120,7 @@ function createEventBridge() {
 /** HTTP 出入口：healthz / reply / SSE / webhook / traces */
 export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
   const app = new Hono();
+  const webAuth = createWebAuthMiddleware(opts.webToken);
 
   // 管理台（localhost:3100）与 widget 宿主页面跨域访问；SSE 需要暴露 content-type
   app.use("*", cors());
@@ -379,7 +383,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     return c.json({ chunks });
   });
 
-  app.post("/v1/kb/docs", async (c) => {
+  app.post("/v1/kb/docs", webAuth, async (c) => {
     const admin = requireAdmin();
     if (!admin) return c.json({ error: "admin_unavailable" }, 501);
     const parsed = kbIngestSchema.safeParse(await c.req.json().catch(() => ({})));
@@ -396,7 +400,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     return c.json(res, 201);
   });
 
-  app.delete("/v1/kb/docs/:docId", async (c) => {
+  app.delete("/v1/kb/docs/:docId", webAuth, async (c) => {
     const admin = requireAdmin();
     if (!admin) return c.json({ error: "admin_unavailable" }, 501);
     const groupId = c.req.query("group_id");
@@ -413,7 +417,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     return c.json({ templates: await admin.store.templates.byGroup(groupId) });
   });
 
-  app.put("/v1/qa/templates", async (c) => {
+  app.put("/v1/qa/templates", webAuth, async (c) => {
     const admin = requireAdmin();
     if (!admin) return c.json({ error: "admin_unavailable" }, 501);
     const parsed = qaTemplateSchema.safeParse(await c.req.json().catch(() => ({})));
@@ -437,7 +441,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
   });
 
   // ------------------------------------------------------------------
-  // 组配置（playground / ops preview；进程内缓存；Auth TBD #19）
+  // 组配置（playground / ops preview；进程内缓存）
   // ------------------------------------------------------------------
 
   app.get("/v1/group/config", async (c) => {
@@ -450,7 +454,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     return c.json(apiOk({ config }), 200);
   });
 
-  app.put("/v1/group/config", async (c) => {
+  app.put("/v1/group/config", webAuth, async (c) => {
     if (!opts.groupConfigAdmin) {
       return c.json({ error: "group_config_unavailable" }, 501);
     }

@@ -372,4 +372,55 @@ describe("createChannelApp", () => {
       action: "block",
     });
   });
+
+  it("PUT /v1/group/config web auth：配置 token 时无/错 Bearer 401，正确 Bearer 200；未配置 token 仍放行", async () => {
+    const groupConfig = createInMemoryGroupConfigResolver();
+    const deps = buildMockDeps();
+    deps.groupConfig = groupConfig;
+    const payload = {
+      ...defaultGroupConfig,
+      intercept: { ...defaultGroupConfig.intercept, blacklist: ["auth-test"] },
+    };
+    const putBody = JSON.stringify(payload);
+    const putHeaders = { "content-type": "application/json" };
+
+    const secured = createChannelApp(deps, {
+      groupConfigAdmin: groupConfig,
+      webToken: "secret-token",
+    });
+
+    const noAuth = await secured.request("/v1/group/config?group_id=G1", {
+      method: "PUT",
+      headers: putHeaders,
+      body: putBody,
+    });
+    expect(noAuth.status).toBe(401);
+    const noAuthJson = (await noAuth.json()) as { error: string; message: string };
+    expect(noAuthJson.error).toBe("unauthorized");
+
+    const wrongAuth = await secured.request("/v1/group/config?group_id=G1", {
+      method: "PUT",
+      headers: { ...putHeaders, authorization: "Bearer wrong" },
+      body: putBody,
+    });
+    expect(wrongAuth.status).toBe(401);
+
+    const ok = await secured.request("/v1/group/config?group_id=G1", {
+      method: "PUT",
+      headers: { ...putHeaders, authorization: "Bearer secret-token" },
+      body: putBody,
+    });
+    expect(ok.status).toBe(200);
+
+    const getNoAuth = await secured.request("/v1/group/config?group_id=G1");
+    expect(getNoAuth.status).toBe(200);
+
+    const open = createChannelApp(deps, { groupConfigAdmin: groupConfig });
+    const openPut = await open.request("/v1/group/config?group_id=G1", {
+      method: "PUT",
+      headers: putHeaders,
+      body: putBody,
+    });
+    expect(openPut.status).toBe(200);
+  });
 });

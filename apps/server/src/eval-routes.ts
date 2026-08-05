@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Hono } from "hono";
+import type { Hono, MiddlewareHandler } from "hono";
 import { evalCaseSchema, type EvalCase, type ThemisDeps } from "@themis/contracts";
 import {
   runCase,
@@ -117,7 +117,14 @@ function persistRun(groupId: string, result: SuiteRunResult): void {
   }
 }
 
-export function registerEvalRoutes(app: Hono, opts: EvalAdminOpts, deps: ThemisDeps): void {
+export function registerEvalRoutes(
+  app: Hono,
+  opts: EvalAdminOpts,
+  deps: ThemisDeps,
+  webAuth?: MiddlewareHandler,
+): void {
+  const guard = webAuth ?? (async (_c, next) => next());
+
   app.get("/v1/evals/cases", async (c) => {
     const groupId = c.req.query("group_id");
     const suite = c.req.query("suite") ?? undefined;
@@ -125,7 +132,7 @@ export function registerEvalRoutes(app: Hono, opts: EvalAdminOpts, deps: ThemisD
     return c.json({ cases: await loadCases(opts.casesDir, groupId, suite) });
   });
 
-  app.post("/v1/evals/cases", async (c) => {
+  app.post("/v1/evals/cases", guard, async (c) => {
     const parsed = evalCaseSchema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
       return c.json({ error: "invalid_request", issues: parsed.error.issues }, 400);
@@ -136,7 +143,7 @@ export function registerEvalRoutes(app: Hono, opts: EvalAdminOpts, deps: ThemisD
     return c.json({ ok: true, case: item }, 201);
   });
 
-  app.delete("/v1/evals/cases/:id", async (c) => {
+  app.delete("/v1/evals/cases/:id", guard, async (c) => {
     const groupId = c.req.query("group_id");
     if (!groupId) return c.json({ error: "invalid_request", message: "group_id required" }, 400);
     const existing = await loadCases(opts.casesDir, groupId);
@@ -160,7 +167,7 @@ export function registerEvalRoutes(app: Hono, opts: EvalAdminOpts, deps: ThemisD
     return c.json(latestSummaries.get(groupId) ?? []);
   });
 
-  app.post("/v1/evals/runs", async (c) => {
+  app.post("/v1/evals/runs", guard, async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { group_id?: string; suite?: string };
     if (!body.group_id || !body.suite) {
       return c.json({ error: "invalid_request", message: "group_id and suite required" }, 400);

@@ -20,6 +20,7 @@ Default: **Mock** mode → http://localhost:3100
 |----------|---------|---------|
 | `NEXT_PUBLIC_USE_MOCK` | `0` = real API; anything else = Mock | Mock on |
 | `NEXT_PUBLIC_THEMIS_API` | Backend base (localhost) | `http://localhost:8080` |
+| `NEXT_PUBLIC_THEMIS_WEB_TOKEN` | Bearer for admin writes when server sets `THEMIS_WEB_TOKEN` | unset |
 
 ## Pages
 
@@ -33,4 +34,4 @@ Default: **Mock** mode → http://localhost:3100
 | `/observability` | Trace list |
 | `/settings` | API connection health + **group policy** editor (`GET`/`PUT /v1/group/config`) |
 
-Group policy UI edits the fields in [#15](https://github.com/starcloud530/open-themis/issues/15). Against a real server, PUT updates **in-process cache only** (lost on restart; no secrets; auth TBD [#19](https://github.com/starcloud530/open-themis/issues/19)). Mock keeps an in-memory store aligned with `examples/*/config.yaml`.
+Group policy UI edits the fields in [#15](https://github.com/starcloud530/open-themis/issues/15). Against a real server, PUT updates **in-process cache only** (lost on restart; no secrets). When the server sets `THEMIS_WEB_TOKEN`, mutate APIs require matching `NEXT_PUBLIC_THEMIS_WEB_TOKEN` ([#19](https://github.com/starcloud530/open-themis/issues/19)). Mock keeps an in-memory store aligned with `examples/*/config.yaml`.

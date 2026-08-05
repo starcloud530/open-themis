@@ -42,25 +42,77 @@ function getApiBase(): string {
 
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "0";
 
+const WEB_TOKEN_STORAGE_KEY = "themis_web_token";
+
+/** Bearer token for admin mutate APIs; must match server THEMIS_WEB_TOKEN when set. */
+function getWebToken(): string | undefined {
+  const fromEnv = process.env.NEXT_PUBLIC_THEMIS_WEB_TOKEN?.trim();
+  if (fromEnv) return fromEnv;
+  if (typeof window !== "undefined") {
+    const fromStorage = localStorage.getItem(WEB_TOKEN_STORAGE_KEY)?.trim();
+    if (fromStorage) return fromStorage;
+  }
+  return undefined;
+}
+
+function mutateAuthHeaders(): Record<string, string> {
+  const token = getWebToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export function formatApiError(err: unknown): string {
+  if (err instanceof ApiRequestError) return err.message;
   if (err instanceof Error) return err.message;
   return String(err);
 }
 
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly body?: unknown,
+  ) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const base = getApiBase();
+  const method = init?.method?.toUpperCase() ?? "GET";
+  const isMutate = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
   let res: Response;
   try {
     res = await fetch(`${base}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
+      headers: {
+        "Content-Type": "application/json",
+        ...(isMutate ? mutateAuthHeaders() : {}),
+        ...init?.headers,
+      },
     });
   } catch {
     throw new Error(`无法连接后端（${base}${path}）`);
   }
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`API ${path} failed: ${res.status} ${body}`);
+    const text = await res.text().catch(() => "");
+    let body: unknown = text;
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      // keep raw text
+    }
+    const detail =
+      isRecord(body) && typeof body.message === "string"
+        ? body.message
+        : typeof body === "string"
+          ? body
+          : text;
+    throw new ApiRequestError(`API ${path} failed: ${res.status} ${detail}`, res.status, body);
   }
   return res.json() as Promise<T>;
 }
@@ -371,4 +423,4 @@ export async function healthCheck(): Promise<{ ok: boolean }> {
   return fetchJson<{ ok: boolean }>("/healthz");
 }
 
-export { getApiBase, USE_MOCK };
+export { getApiBase, USE_MOCK, getWebToken };
