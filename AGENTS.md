@@ -57,6 +57,28 @@ When changing user-visible behavior, update `docs/` (see docs/README.md conventi
 ## Brand / binary assets (do not bloat git)
 
 - Prefer **SVG** in README (`brand/logo.svg`). Keep raster only when GitHub UI requires upload.
-- Any new `brand/*.{png,jpg,webp}` must be **≤ 20 KB per file** before `git add` (quantize / resize; social ~1280×640 JPEG OK).
-- **Never** commit multi‑MB AI-exported PNGs. If already pushed, **rewrite history** (orphan single commit or `git filter-repo`) + force-push — do **not** delete/recreate the GitHub repo just to shrink blobs.
+- Any new `brand/*.{png,jpg,webp}` must be **≤ 20 KB per file** before `git add` (quantize / resize; social banner JPEG OK, prefer short aspect ~3.5:1).
+- **Never** commit multi‑MB AI-exported PNGs. If already pushed: rewrite history only after temporarily relaxing branch protection (or using admin bypass); do **not** delete/recreate the GitHub repo just to shrink blobs.
 - Document uploads for maintainers in [`brand/README.md`](./brand/README.md); Social preview / profile avatar are set in GitHub Settings (API cannot always set them).
+
+## Branch protection (`main`) — maintainer policy
+
+Configured via GitHub classic branch protection (not optional UI fluff):
+
+| Rule | Setting | Why |
+|------|---------|-----|
+| Force push | **off** | Keep history linear for collaborators / Dependabot |
+| Delete branch | **off** | Never drop `main` |
+| Required status check | **`gate`** (CI job in `.github/workflows/ci.yml`) | Same three gates as local: typecheck + test + eval P0 |
+| Require branch up to date | **on** (`strict`) | Merge only on current `main` + green `gate` |
+| Pull request | **required**, approving reviews **0** | Changes land via PR; solo maintainer need not collect reviews |
+| Enforce for admins | **off** | Repo admin (agent / owner) may direct-push or emergency-bypass; do not use casually |
+
+**Default workflow after takeover:** feature branch → PR → wait for `gate` green → squash/merge. Do not weaken CI to unblock merges.
+
+Inspect / change:
+
+```bash
+gh api repos/starcloud530/open-themis/branches/main/protection
+# UI: Settings → Branches → Branch protection rules → main
+```

@@ -58,5 +58,9 @@ pnpm eval:p0 --deps mock --allow-known-failures
 
 - README 优先用 **SVG**（`brand/logo.svg`）；光栅图仅在 GitHub 后台上传需要时保留。
 - 新增 `brand/*.{png,jpg,webp}` 必须在 `git add` 前压到 **单文件 ≤ 20 KB**。
-- **禁止**提交数 MB 的 AI 导出 PNG。若已推送：用 orphan / `git filter-repo` 重写历史再 force-push，**不要**为缩体积而删库重建。
+- **禁止**提交数 MB 的 AI 导出 PNG。若已推送：先临时放宽分支保护（或 admin bypass）再重写历史，**不要**为缩体积而删库重建。
 - 详见 [`brand/README.md`](../../brand/README.md) 与英文 [AGENTS.md](../../AGENTS.md)。
+
+## 分支保护（`main`）
+
+已启用 classic branch protection：**禁止强推 / 删除**；合并须 PR 且 CI 检查 **`gate`** 通过（`strict`）；审批人数 0；`enforce_admins` 关闭以便维护者紧急直推。日常流程：功能分支 → PR → `gate` 绿 → 合并。详见英文 [AGENTS.md](../../AGENTS.md)。
