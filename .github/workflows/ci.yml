@@ -22,6 +22,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Smoke native bindings
+        working-directory: packages/rag
         run: |
           node --input-type=module -e "import '@ladybugdb/core'; console.log('ladybug ok')"
           node --input-type=module -e "import '@zvec/zvec'; console.log('zvec ok')"
