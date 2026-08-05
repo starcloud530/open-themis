@@ -25,7 +25,11 @@ jobs:
         run: pnpm typecheck
 
       - name: Unit & integration tests
+        # vitest.config.ts uses pool=forks + maxWorkers=2 when CI=true to avoid
+        # tinypool ERR_IPC_CHANNEL_CLOSED with native RAG/store workers.
         run: pnpm test
+        env:
+          CI: true
 
       # 离线 P0 闸门：mock 依赖跑真实 loop/harness/硬 gate 全链路；
       # 安全类套件（must_abstain / cross_kb_isolation）不接受任何豁免
