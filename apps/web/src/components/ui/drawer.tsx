@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n-provider";
 
 export function Drawer({
   open,
@@ -19,6 +20,7 @@ export function Drawer({
   children: ReactNode;
   widthClassName?: string;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -53,7 +55,7 @@ export function Drawer({
             type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label="关闭"
+            aria-label={t("ui.close")}
           >
             <X className="h-4 w-4" />
           </button>

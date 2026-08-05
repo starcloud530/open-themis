@@ -176,7 +176,7 @@ export function DatasetTab({
         <CardContent>
           <form onSubmit={handleSave} className="space-y-3.5">
             <div className="space-y-1.5">
-              <Label>query（用户问题）*</Label>
+              <Label>{t("kb.dataset.field.query")}</Label>
               <Textarea
                 required
                 rows={2}
@@ -214,7 +214,7 @@ export function DatasetTab({
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <Label>reply_family（可选）</Label>
+                  <Label>{t("kb.dataset.field.replyFamily")}</Label>
                   <Input
                     value={form.replyFamily}
                     onChange={(e) => setForm({ ...form, replyFamily: e.target.value })}
@@ -226,7 +226,7 @@ export function DatasetTab({
             </div>
             {form.suite === CUSTOM_SUITE && (
               <div className="space-y-1.5">
-                <Label>reply_family（可选）</Label>
+                <Label>{t("kb.dataset.field.replyFamily")}</Label>
                 <Input
                   value={form.replyFamily}
                   onChange={(e) => setForm({ ...form, replyFamily: e.target.value })}
@@ -236,7 +236,7 @@ export function DatasetTab({
               </div>
             )}
             <div className="space-y-1.5">
-              <Label>expect.input_type_in *</Label>
+              <Label>{t("kb.dataset.field.inputTypeIn")}</Label>
               <div className="flex gap-2">
                 {INPUT_TYPE_OPTIONS.map((opt) => {
                   const checked = form.inputTypes.includes(opt.value);
@@ -263,7 +263,7 @@ export function DatasetTab({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>gold_answers_any（每行一条，可选）</Label>
+              <Label>{t("kb.dataset.field.goldAnswers")}</Label>
               <Textarea
                 rows={3}
                 value={form.goldAnswers}
@@ -272,7 +272,7 @@ export function DatasetTab({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>forbidden_patterns（每行一条，可选）</Label>
+              <Label>{t("kb.dataset.field.forbiddenPatterns")}</Label>
               <Textarea
                 rows={2}
                 value={form.forbiddenPatterns}
@@ -281,7 +281,7 @@ export function DatasetTab({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>notes（可选）</Label>
+              <Label>{t("kb.dataset.field.notes")}</Label>
               <Input
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}

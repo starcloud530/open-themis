@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, AlertCircle, FlaskConical } from "lucide-react";
 import type { TraceSpan } from "@themis/contracts";
 import { getTrace } from "@/lib/api";
+import { useI18n } from "@/lib/i18n-provider";
 import type { TraceDetail } from "@/lib/types";
 import { formatDuration, formatTs, cn } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,6 +62,7 @@ function SpanRow({ span, depth, all }: { span: TraceSpan; depth: number; all: Tr
 }
 
 export function TraceDetailClient({ traceId }: { traceId: string }) {
+  const { t } = useI18n();
   const [trace, setTrace] = useState<TraceDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -74,7 +76,7 @@ export function TraceDetailClient({ traceId }: { traceId: string }) {
   const roots = useMemo(() => trace?.spans.filter((s) => !s.parent_id) ?? [], [trace]);
 
   if (loading) return <TableSkeleton rows={4} cols={3} />;
-  if (!trace) return <p className="text-sm text-red-500">Trace 不存在</p>;
+  if (!trace) return <p className="text-sm text-red-500">{t("trace.notFound")}</p>;
 
   const totalMs = trace.end - trace.start;
   const queryPreview =
@@ -87,7 +89,7 @@ export function TraceDetailClient({ traceId }: { traceId: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/observability">
           <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4" /> 返回
+            <ArrowLeft className="h-4 w-4" /> {t("common.back")}
           </Button>
         </Link>
         <div className="min-w-0 flex-1">
@@ -113,7 +115,7 @@ export function TraceDetailClient({ traceId }: { traceId: string }) {
                 );
               }}
             >
-              <FlaskConical className="h-3.5 w-3.5" /> 加入测试集
+              <FlaskConical className="h-3.5 w-3.5" /> {t("kb.playground.addToDataset")}
             </Button>
           </Link>
         )}
@@ -122,7 +124,7 @@ export function TraceDetailClient({ traceId }: { traceId: string }) {
       <div className="grid gap-4 sm:grid-cols-4">
         <Card className="shadow-none">
           <CardHeader className="pb-2">
-            <CardDescription>总耗时</CardDescription>
+            <CardDescription>{t("trace.totalDuration")}</CardDescription>
             <CardTitle className="text-lg tabular-nums">{formatDuration(totalMs)}</CardTitle>
           </CardHeader>
         </Card>
@@ -141,14 +143,14 @@ export function TraceDetailClient({ traceId }: { traceId: string }) {
         <Card className="shadow-none">
           <CardHeader className="pb-2">
             <CardDescription>Abstained</CardDescription>
-            <CardTitle className="text-lg">{trace.abstained ? "是" : "否"}</CardTitle>
+            <CardTitle className="text-lg">{trace.abstained ? t("common.yes") : t("common.no")}</CardTitle>
           </CardHeader>
         </Card>
       </div>
 
       <Card className="shadow-none">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">时间线</CardTitle>
+          <CardTitle className="text-sm">{t("trace.timeline")}</CardTitle>
         </CardHeader>
         <CardContent>
           <TraceGantt spans={trace.spans} traceStart={trace.start} traceEnd={trace.end} />
@@ -157,8 +159,8 @@ export function TraceDetailClient({ traceId }: { traceId: string }) {
 
       <Card className="shadow-none">
         <CardHeader>
-          <CardTitle className="text-sm">Span 树</CardTitle>
-          <CardDescription>{trace.spans.length} 个 span</CardDescription>
+          <CardTitle className="text-sm">{t("trace.spanTree")}</CardTitle>
+          <CardDescription>{t("trace.spanCount", { count: String(trace.spans.length) })}</CardDescription>
         </CardHeader>
         <CardContent>
           {roots.map((span) => (

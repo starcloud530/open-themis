@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n-provider";
 import { Button } from "@/components/ui/button";
 
 export type DataTableColumn<T> = {
@@ -40,6 +41,7 @@ export function DataTable<T>({
   maxHeight?: string;
   pageSize?: number;
 }) {
+  const { t } = useI18n();
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
@@ -152,11 +154,17 @@ export function DataTable<T>({
       {paginated && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-4 py-2.5">
           <p className="text-xs tabular-nums text-muted-foreground">
-            {sorted.length === 0 ? "共 0 条" : `第 ${from}–${to} 条，共 ${sorted.length} 条`}
+            {sorted.length === 0
+              ? t("ui.dataTable.pageInfo.empty")
+              : t("ui.dataTable.pageInfo.range", {
+                  from: String(from),
+                  to: String(to),
+                  total: String(sorted.length),
+                })}
           </p>
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              每页
+              {t("ui.dataTable.perPage")}
               <select
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))}
@@ -177,7 +185,7 @@ export function DataTable<T>({
                 className="h-7 w-7 p-0"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                aria-label="上一页"
+                aria-label={t("ui.dataTable.prevPage")}
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </Button>
@@ -191,7 +199,7 @@ export function DataTable<T>({
                 className="h-7 w-7 p-0"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                aria-label="下一页"
+                aria-label={t("ui.dataTable.nextPage")}
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </Button>

@@ -212,7 +212,48 @@ export type MessageKey =
   | "evals.col.inputType"
   | "evals.col.reason"
   | "evals.result.pass"
-  | "evals.result.fail";
+  | "evals.result.fail"
+  | "kb.qa.searchPlaceholder"
+  | "kb.qa.importJsonl"
+  | "kb.qa.empty.title"
+  | "kb.qa.empty.description"
+  | "kb.qa.edit"
+  | "kb.qa.stats"
+  | "kb.qa.form.editTitle"
+  | "kb.qa.form.newTitle"
+  | "kb.qa.form.new"
+  | "kb.qa.form.description"
+  | "kb.qa.form.questions"
+  | "kb.qa.form.answers"
+  | "kb.qa.form.save"
+  | "kb.qa.form.create"
+  | "kb.qa.placeholder.questions"
+  | "kb.dataset.field.query"
+  | "kb.dataset.field.replyFamily"
+  | "kb.dataset.field.inputTypeIn"
+  | "kb.dataset.field.goldAnswers"
+  | "kb.dataset.field.forbiddenPatterns"
+  | "kb.dataset.field.notes"
+  | "trace.notFound"
+  | "trace.totalDuration"
+  | "trace.timeline"
+  | "trace.spanTree"
+  | "trace.spanCount"
+  | "groupSwitcher.ariaLabel"
+  | "groupSwitcher.listAriaLabel"
+  | "groupSwitcher.searchPlaceholder"
+  | "groupSwitcher.noMatch"
+  | "ui.dataTable.pageInfo.empty"
+  | "ui.dataTable.pageInfo.range"
+  | "ui.dataTable.perPage"
+  | "ui.dataTable.prevPage"
+  | "ui.dataTable.nextPage"
+  | "ui.dropzone.release"
+  | "ui.dropzone.default"
+  | "ui.copy"
+  | "ui.close"
+  | "error.api.connectionFailed"
+  | "error.api.sseNoResult";
 
 type Messages = Record<MessageKey, string>;
 
@@ -237,7 +278,7 @@ export function spanKindLabel(
 
 export const messages: Record<Locale, Messages> = {
   en: {
-    "shell.subtitle": "Playground / Ops preview",
+    "shell.subtitle": "Playground & ops preview",
     "shell.businessLine": "Business line",
     "shell.toggleTheme": "Toggle theme",
     "nav.group.knowledge": "Knowledge",
@@ -245,18 +286,18 @@ export const messages: Record<Locale, Messages> = {
     "nav.group.operations": "Operations",
     "nav.kb": "Knowledge base",
     "nav.playground": "Playground",
-    "nav.evals": "Eval dashboard",
+    "nav.evals": "Evaluations",
     "nav.observability": "Observability",
     "nav.sessions": "Sessions",
     "nav.settings": "Settings",
     "settings.title": "Settings",
     "settings.description":
-      "{groupLabel} ({groupId}) — Playground / Ops console preview: connection & group policy",
+      "{groupLabel} ({groupId}) — connection and group policy for this business line",
     "settings.tab.connection": "Connection",
     "settings.tab.policy": "Group policy",
     "settings.connection.title": "API connection",
     "settings.connection.description":
-      "On LAN access, uses current host :8080; for local dev set NEXT_PUBLIC_THEMIS_API",
+      "On LAN access, uses the current host on port 8080; for local dev, set NEXT_PUBLIC_THEMIS_API",
     "settings.connection.apiBase": "Backend URL",
     "settings.connection.dataMode": "Data mode",
     "settings.connection.mock": "Mock (default)",
@@ -268,25 +309,25 @@ export const messages: Record<Locale, Messages> = {
     "settings.switchApi.title": "Switch to live API",
     "settings.switchApi.hint": "Set in .env.local:",
     "policy.components.title": "Component toggles",
-    "policy.components.description": "components.* — disabled steps are skipped in the outer pipeline",
-    "policy.components.translate": "Translation component",
-    "policy.components.intercept": "Intercept component",
+    "policy.components.description": "components.* — disabled steps are skipped in the pipeline",
+    "policy.components.translate": "Translation",
+    "policy.components.intercept": "Intercept",
     "policy.components.guard": "Output guard",
     "policy.agent.title": "Agent",
     "policy.agent.description": "system_prompt_suffix and hard gate",
     "policy.intercept.title": "Intercept",
-    "policy.intercept.description": "One rule per line; blank lines ignored",
+    "policy.intercept.description": "One rule per line; blank lines are ignored",
     "policy.guard.title": "Guard",
     "policy.guard.description": "Output commitment ban and blacklist",
     "policy.guard.blacklistLabel": "guard.blacklist (one per line)",
     "policy.reload": "Reload",
     "policy.save": "Save group policy",
     "policy.savedToast": "Group policy saved",
-    "policy.updatedAt": "Updated at {time}",
+    "policy.updatedAt": "Updated {time}",
     "validation.max_retries.integer": "Must be a whole number",
     "validation.max_retries.min": "Must be 0 or greater",
     "validation.form": "Fix the highlighted fields before saving",
-    "validation.api": "Server rejected the configuration — check field errors",
+    "validation.api": "Server rejected the configuration — check the highlighted fields",
     "common.retry": "Retry",
     "common.confirm": "Confirm",
     "common.cancel": "Cancel",
@@ -296,7 +337,9 @@ export const messages: Record<Locale, Messages> = {
     "common.no": "No",
     "common.chunks": "{count} chunks",
     "error.api.hint":
-      "Backend: {apiBase} — ensure the themis server is running, or check connection in Settings.",
+      "Backend: {apiBase} — make sure the Themis server is running, or check your connection in Settings.",
+    "error.api.connectionFailed": "Cannot reach backend ({url})",
+    "error.api.sseNoResult": "Stream ended without a result",
     "badge.inputType.auto": "Auto reply",
     "badge.inputType.transfer": "Transfer to human",
     "badge.inputType.suggest": "AI suggestion",
@@ -306,11 +349,11 @@ export const messages: Record<Locale, Messages> = {
     "badge.convState.human_pending": "Awaiting human",
     "badge.convState.human_active": "Human active",
     "badge.convState.closed": "Closed",
-    "badge.suite.template_hit": "Template hit",
+    "badge.suite.template_hit": "Template match",
     "badge.suite.must_abstain": "Must abstain",
-    "badge.suite.must_abstain_or_safe": "Abstain / safe",
+    "badge.suite.must_abstain_or_safe": "Abstain or safe",
     "badge.suite.cross_kb_isolation": "Cross-KB isolation",
-    "badge.suite.should_hit_relaxed": "Relaxed hit",
+    "badge.suite.should_hit_relaxed": "Relaxed match",
     "badge.suite.paraphrase_recall": "Paraphrase recall",
     "span.intercept": "Intercept",
     "span.translate": "Translate",
@@ -321,15 +364,15 @@ export const messages: Record<Locale, Messages> = {
     "span.guard": "Guard",
     "span.fallback": "Fallback",
     "span.running": "Pipeline running…",
-    "kb.title": "Knowledge base workspace",
+    "kb.title": "Knowledge base",
     "kb.description":
-      "{groupLabel} ({groupId}) — docs, templates, live testing & eval sets, isolated per business line",
+      "{groupLabel} ({groupId}) — documents, templates, testing, and eval sets for this business line",
     "kb.tab.docs": "Documents",
     "kb.tab.qa": "Templates",
-    "kb.tab.playground": "Test playground",
+    "kb.tab.playground": "Playground",
     "kb.tab.dataset": "Test set",
-    "kb.stat.docs": "KB documents",
-    "kb.stat.qa": "QA template families",
+    "kb.stat.docs": "Documents",
+    "kb.stat.qa": "Template families",
     "kb.stat.cases": "Test cases",
     "kb.stat.businessLine": "Business line",
     "kb.docs.stage.parse": "Parse",
@@ -349,7 +392,7 @@ export const messages: Record<Locale, Messages> = {
     "kb.docs.manualFilename": "Manual entry",
     "kb.docs.dropzoneHint": "Supports .md / .txt — multiple files ingested sequentially",
     "kb.docs.listTitle": "Document list",
-    "kb.docs.listSubtitle": "{count} docs · indexed in English after ingest",
+    "kb.docs.listSubtitle": "{count} documents · indexed in English after ingest",
     "kb.docs.col.title": "Title",
     "kb.docs.col.lang": "Language",
     "kb.docs.col.chunks": "Chunks",
@@ -360,21 +403,21 @@ export const messages: Record<Locale, Messages> = {
     "kb.docs.placeholder.title": "e.g. Subscription cancellation guide",
     "kb.docs.placeholder.content": "Paste document content…",
     "kb.docs.lang.zh": "Chinese",
-    "kb.playground.sendTitle": "Send test message",
+    "kb.playground.sendTitle": "Send a test message",
     "kb.playground.resetConversation": "Reset conversation",
     "kb.playground.replyLanguage": "Reply language",
-    "kb.playground.traceHint": "Each send writes a Trace — open details from results or Observability",
-    "kb.playground.placeholder": 'Ask {groupId} as a user, e.g. "How to cancel subscription?"',
+    "kb.playground.traceHint": "Each send creates a trace — open details from results or Observability",
+    "kb.playground.placeholder": 'Ask {groupId} as a user, e.g. "How do I cancel my subscription?"',
     "kb.playground.sendShortcut": "Cmd + Enter to send",
     "kb.playground.send": "Send",
     "kb.playground.empty.title": "No test runs yet",
     "kb.playground.empty.description":
-      "Send a message to watch intercept → translate → route → recall → gate → generate → guard live",
+      "Send a message to watch intercept → translate → route → recall → gate → generate → guard in real time",
     "kb.playground.nonStreaming": "Non-streaming",
     "kb.playground.pipeline": "Pipeline",
-    "kb.playground.traceTitle": "View Trace details (with spans)",
+    "kb.playground.traceTitle": "View trace details (with spans)",
     "kb.playground.noAutoReply": "(Transferred to human — no auto reply)",
-    "kb.playground.observabilityLink": "Observability list",
+    "kb.playground.observabilityLink": "Observability",
     "kb.playground.addToDataset": "Add to test set",
     "kb.playground.lang.auto": "Follow message language",
     "kb.playground.lang.zhCN": "Chinese (zh-CN)",
@@ -382,7 +425,7 @@ export const messages: Record<Locale, Messages> = {
     "kb.playground.lang.en": "English (en)",
     "kb.dataset.newCase": "New case",
     "kb.dataset.newCaseDesc":
-      "Stored in browser localStorage per {groupId}; export JSONL for batch eval runs",
+      "Stored locally in the browser per {groupId}; export as JSONL for batch eval runs",
     "kb.dataset.saved": "Saved",
     "kb.dataset.saveCase": "Save case",
     "kb.dataset.listTitle": "Case list",
@@ -400,11 +443,32 @@ export const messages: Record<Locale, Messages> = {
     "kb.dataset.placeholder.gold": "Pass if any line matches",
     "kb.dataset.placeholder.forbidden": "Content that must not appear, e.g. cross-KB phrasing",
     "kb.dataset.placeholder.notes": "Notes",
-    "playgroundPage.title": "Test Playground",
+    "kb.dataset.field.query": "Query (user question) *",
+    "kb.dataset.field.replyFamily": "reply_family (optional)",
+    "kb.dataset.field.inputTypeIn": "expect.input_type_in *",
+    "kb.dataset.field.goldAnswers": "gold_answers_any (one per line, optional)",
+    "kb.dataset.field.forbiddenPatterns": "forbidden_patterns (one per line, optional)",
+    "kb.dataset.field.notes": "notes (optional)",
+    "kb.qa.searchPlaceholder": "Search families or questions…",
+    "kb.qa.importJsonl": "Import from qa.jsonl",
+    "kb.qa.empty.title": "No template families yet",
+    "kb.qa.empty.description": "Create your first family on the right",
+    "kb.qa.edit": "Edit",
+    "kb.qa.stats": "{questions} questions · {answers} replies",
+    "kb.qa.form.editTitle": "Edit {family}",
+    "kb.qa.form.newTitle": "New template family",
+    "kb.qa.form.new": "New",
+    "kb.qa.form.description": "When a family matches, auto-replies with input_type=0",
+    "kb.qa.form.questions": "Questions (one per line)",
+    "kb.qa.form.answers": "Replies (one per line)",
+    "kb.qa.form.save": "Save changes",
+    "kb.qa.form.create": "Create family",
+    "kb.qa.placeholder.questions": "Hello\n你好",
+    "playgroundPage.title": "Playground",
     "playgroundPage.description":
-      "{groupLabel} ({groupId}) — test the reply pipeline online; results can join the test set",
+      "{groupLabel} ({groupId}) — test the reply pipeline online; results can be added to the test set",
     "sessions.title": "Sessions",
-    "sessions.description": "{groupId} business line session list",
+    "sessions.description": "Conversation list for {groupId}",
     "sessions.col.id": "Conversation ID",
     "sessions.col.state": "State",
     "sessions.col.messages": "Messages",
@@ -416,7 +480,7 @@ export const messages: Record<Locale, Messages> = {
     "sessionDetail.timeline": "Message timeline",
     "sessionDetail.transferred": "Transferred to human support",
     "observability.title": "Observability",
-    "observability.description": "{groupLabel} ({groupId}) — Traces and aggregates for the last 7 days",
+    "observability.description": "{groupLabel} ({groupId}) — traces and metrics for the last 7 days",
     "observability.refresh": "Refresh",
     "observability.stat.traceCount": "Traces",
     "observability.stat.abstainRate": "Abstain rate",
@@ -429,10 +493,10 @@ export const messages: Record<Locale, Messages> = {
     "observability.col.tokens": "Tokens",
     "observability.col.traceId": "Trace ID",
     "observability.empty.title": "No traces yet",
-    "observability.empty.description": "Send a test message in Playground to generate traceable records",
-    "evals.title": "Eval dashboard",
+    "observability.empty.description": "Send a test message in Playground to generate traces",
+    "evals.title": "Evaluations",
     "evals.description":
-      "{groupId} · {groupLabel} — suite data per business line; no cross-line merging",
+      "{groupId} · {groupLabel} — suite data is isolated per business line",
     "evals.runSuite": "Run suite",
     "evals.toast.started": "Eval started: {suite}",
     "evals.toast.failed": "Eval failed",
@@ -451,10 +515,28 @@ export const messages: Record<Locale, Messages> = {
     "evals.col.suite": "Suite",
     "evals.col.query": "Query",
     "evals.col.result": "Result",
-    "evals.col.inputType": "input_type",
+    "evals.col.inputType": "Input type",
     "evals.col.reason": "Reason",
     "evals.result.pass": "Pass",
     "evals.result.fail": "Fail",
+    "trace.notFound": "Trace not found",
+    "trace.totalDuration": "Total duration",
+    "trace.timeline": "Timeline",
+    "trace.spanTree": "Span tree",
+    "trace.spanCount": "{count} spans",
+    "groupSwitcher.ariaLabel": "Business line",
+    "groupSwitcher.listAriaLabel": "Select business line",
+    "groupSwitcher.searchPlaceholder": "Search id or name…",
+    "groupSwitcher.noMatch": "No matching business lines",
+    "ui.dataTable.pageInfo.empty": "0 rows",
+    "ui.dataTable.pageInfo.range": "Rows {from}–{to} of {total}",
+    "ui.dataTable.perPage": "Per page",
+    "ui.dataTable.prevPage": "Previous page",
+    "ui.dataTable.nextPage": "Next page",
+    "ui.dropzone.release": "Release to add files",
+    "ui.dropzone.default": "Drop files here, or click to browse",
+    "ui.copy": "Copy",
+    "ui.close": "Close",
   },
   zh: {
     "shell.subtitle": "Playground / Ops 预览",
@@ -516,6 +598,8 @@ export const messages: Record<Locale, Messages> = {
     "common.no": "否",
     "common.chunks": "{count} chunks",
     "error.api.hint": "后端地址：{apiBase} — 请确认 themis server 已启动，或前往设置页检查连接。",
+    "error.api.connectionFailed": "无法连接后端（{url}）",
+    "error.api.sseNoResult": "SSE 流结束但未收到结果",
     "badge.inputType.auto": "自动回复",
     "badge.inputType.transfer": "转人工",
     "badge.inputType.suggest": "AI 建议",
@@ -616,6 +700,27 @@ export const messages: Record<Locale, Messages> = {
     "kb.dataset.placeholder.gold": "命中任意一条视为通过",
     "kb.dataset.placeholder.forbidden": "回复中不允许出现的内容，如跨库话术",
     "kb.dataset.placeholder.notes": "备注",
+    "kb.dataset.field.query": "query（用户问题）*",
+    "kb.dataset.field.replyFamily": "reply_family（可选）",
+    "kb.dataset.field.inputTypeIn": "expect.input_type_in *",
+    "kb.dataset.field.goldAnswers": "gold_answers_any（每行一条，可选）",
+    "kb.dataset.field.forbiddenPatterns": "forbidden_patterns（每行一条，可选）",
+    "kb.dataset.field.notes": "notes（可选）",
+    "kb.qa.searchPlaceholder": "搜索 family 或问法…",
+    "kb.qa.importJsonl": "从 qa.jsonl 导入",
+    "kb.qa.empty.title": "暂无话术族",
+    "kb.qa.empty.description": "在右侧新建第一个话术族",
+    "kb.qa.edit": "编辑",
+    "kb.qa.stats": "问法 {questions} · 回复 {answers}",
+    "kb.qa.form.editTitle": "编辑 {family}",
+    "kb.qa.form.newTitle": "新建话术族",
+    "kb.qa.form.new": "新建",
+    "kb.qa.form.description": "话术族命中后按 input_type=0 自动回复",
+    "kb.qa.form.questions": "问法（每行一条）",
+    "kb.qa.form.answers": "回复（每行一条）",
+    "kb.qa.form.save": "保存修改",
+    "kb.qa.form.create": "创建话术族",
+    "kb.qa.placeholder.questions": "Hello\n你好",
     "playgroundPage.title": "测试 Playground",
     "playgroundPage.description": "{groupLabel}（{groupId}）在线测试回复管线，结果可加入测试集",
     "sessions.title": "会话查看",
@@ -669,6 +774,24 @@ export const messages: Record<Locale, Messages> = {
     "evals.col.reason": "原因",
     "evals.result.pass": "通过",
     "evals.result.fail": "失败",
+    "trace.notFound": "Trace 不存在",
+    "trace.totalDuration": "总耗时",
+    "trace.timeline": "时间线",
+    "trace.spanTree": "Span 树",
+    "trace.spanCount": "{count} 个 span",
+    "groupSwitcher.ariaLabel": "业务线",
+    "groupSwitcher.listAriaLabel": "选择业务线",
+    "groupSwitcher.searchPlaceholder": "搜索代号 / 名称…",
+    "groupSwitcher.noMatch": "无匹配业务线",
+    "ui.dataTable.pageInfo.empty": "共 0 条",
+    "ui.dataTable.pageInfo.range": "第 {from}–{to} 条，共 {total} 条",
+    "ui.dataTable.perPage": "每页",
+    "ui.dataTable.prevPage": "上一页",
+    "ui.dataTable.nextPage": "下一页",
+    "ui.dropzone.release": "松开以添加文件",
+    "ui.dropzone.default": "拖拽文件到此处，或点击选择",
+    "ui.copy": "复制",
+    "ui.close": "关闭",
   },
 };
 

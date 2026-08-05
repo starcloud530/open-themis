@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { FileUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n-provider";
 
 export function Dropzone({
   accept,
@@ -23,6 +24,7 @@ export function Dropzone({
   hint?: ReactNode;
   className?: string;
 }) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
@@ -73,7 +75,7 @@ export function Dropzone({
         <FileUp className="h-5 w-5" />
       </div>
       <p className="text-sm font-medium">
-        {dragOver ? "松开以添加文件" : "拖拽文件到此处，或点击选择"}
+        {dragOver ? t("ui.dropzone.release") : t("ui.dropzone.default")}
       </p>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <input

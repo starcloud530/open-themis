@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, MessageCircle, PencilLine, Plus, Upload } from "lucide-react";
 import type { QaTemplate } from "@themis/contracts";
 import { formatApiError, upsertQaTemplate } from "@/lib/api";
+import { useI18n } from "@/lib/i18n-provider";
 import type { GroupId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,7 @@ export function QaTab({
   onReload: () => Promise<void>;
   onError: (message: string | null) => void;
 }) {
+  const { t } = useI18n();
   const [form, setForm] = useState<QaTemplate>(() => emptyForm(groupId));
   const [editingFamily, setEditingFamily] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -128,12 +130,12 @@ export function QaTab({
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="搜索 family 或问法…"
+          placeholder={t("kb.qa.searchPlaceholder")}
           className="max-w-xs"
         />
           <Button variant="outline" size="sm" type="button" disabled={importing} onClick={() => document.getElementById("qa-jsonl-input")?.click()}>
             {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-            从 qa.jsonl 导入
+            {t("kb.qa.importJsonl")}
           </Button>
           <input
             id="qa-jsonl-input"
@@ -155,16 +157,16 @@ export function QaTab({
               <div className="rounded-xl border border-border bg-muted p-3 text-muted-foreground">
                 <MessageCircle className="h-6 w-6" />
               </div>
-              <p className="text-sm font-medium">暂无话术族</p>
-              <p className="text-xs text-muted-foreground">在右侧新建第一个话术族</p>
+              <p className="text-sm font-medium">{t("kb.qa.empty.title")}</p>
+              <p className="text-xs text-muted-foreground">{t("kb.qa.empty.description")}</p>
             </CardContent>
           </Card>
         ) : (
-          filtered.map((t) => {
-            const isEditing = editingFamily === t.family;
+          filtered.map((tpl) => {
+            const isEditing = editingFamily === tpl.family;
             return (
               <div
-                key={t.family}
+                key={tpl.family}
                 className={cn(
                   "group rounded-xl border bg-card p-4 transition-all",
                   isEditing
@@ -174,23 +176,26 @@ export function QaTab({
               >
                 <div className="flex items-center justify-between gap-3">
                   <Badge variant="outline" className="font-mono">
-                    {t.family}
+                    {tpl.family}
                   </Badge>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="opacity-0 transition-opacity group-hover:opacity-100"
-                    onClick={() => startEdit(t)}
+                    onClick={() => startEdit(tpl)}
                   >
-                    <PencilLine className="h-3.5 w-3.5" /> 编辑
+                    <PencilLine className="h-3.5 w-3.5" /> {t("kb.qa.edit")}
                   </Button>
                 </div>
-                <p className="mt-2 truncate text-sm">{t.questions.join(" · ")}</p>
+                <p className="mt-2 truncate text-sm">{tpl.questions.join(" · ")}</p>
                 <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">
-                  {t.answers[0]}
+                  {tpl.answers[0]}
                 </p>
                 <p className="mt-2 text-xs tabular-nums text-muted-foreground">
-                  问法 {t.questions.length} · 回复 {t.answers.length}
+                  {t("kb.qa.stats", {
+                    questions: String(tpl.questions.length),
+                    answers: String(tpl.answers.length),
+                  })}
                 </p>
               </div>
             );
@@ -202,15 +207,15 @@ export function QaTab({
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="font-mono text-sm">
-              {editingFamily ? `编辑 ${editingFamily}` : "新建话术族"}
+              {editingFamily ? t("kb.qa.form.editTitle", { family: editingFamily }) : t("kb.qa.form.newTitle")}
             </CardTitle>
             {editingFamily && (
               <Button variant="ghost" size="sm" onClick={startCreate}>
-                <Plus className="h-3.5 w-3.5" /> 新建
+                <Plus className="h-3.5 w-3.5" /> {t("kb.qa.form.new")}
               </Button>
             )}
           </div>
-          <CardDescription>话术族命中后按 input_type=0 自动回复</CardDescription>
+          <CardDescription>{t("kb.qa.form.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={(e) => void handleSave(e)} className="space-y-3.5">
@@ -226,16 +231,16 @@ export function QaTab({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>问法（每行一条）</Label>
+              <Label>{t("kb.qa.form.questions")}</Label>
               <Textarea
                 rows={5}
                 value={form.questions.join("\n")}
                 onChange={(e) => setForm({ ...form, questions: e.target.value.split("\n") })}
-                placeholder={"Hello\n你好"}
+                placeholder={t("kb.qa.placeholder.questions")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>回复（每行一条）</Label>
+              <Label>{t("kb.qa.form.answers")}</Label>
               <Textarea
                 rows={5}
                 value={form.answers.join("\n")}
@@ -245,7 +250,7 @@ export function QaTab({
             </div>
             <Button type="submit" className="w-full" disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editingFamily ? "保存修改" : "创建话术族"}
+              {editingFamily ? t("kb.qa.form.save") : t("kb.qa.form.create")}
             </Button>
           </form>
         </CardContent>

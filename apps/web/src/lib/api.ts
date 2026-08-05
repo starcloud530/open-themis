@@ -19,6 +19,7 @@ import type {
   TraceSummary,
 } from "./types";
 import { mockApi } from "./mock-data";
+import { formatMessage, getStoredLocale, type MessageKey } from "./i18n";
 
 /**
  * 后端 Base URL：
@@ -81,6 +82,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function localeMessage(key: MessageKey, vars?: Record<string, string>): string {
+  return formatMessage(getStoredLocale(), key, vars);
+}
+
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const base = getApiBase();
   let res: Response;
@@ -94,7 +99,7 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
-    throw new Error(`无法连接后端（${base}${path}）`);
+    throw new Error(localeMessage("error.api.connectionFailed", { url: `${base}${path}` }));
   }
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -260,7 +265,7 @@ export async function sendReplyStream(
       body: JSON.stringify(req),
     });
   } catch {
-    throw new Error(`无法连接后端（${base}/v1/reply/stream）`);
+    throw new Error(localeMessage("error.api.connectionFailed", { url: `${base}/v1/reply/stream` }));
   }
   if (!res.ok || !res.body) {
     const body = await res.text().catch(() => "");
@@ -310,7 +315,7 @@ export async function sendReplyStream(
     const r = replyEvent as Extract<WireEvent, { type: "reply" }>;
     return { input_type: r.input_type, reply: r.reply, matched_type: r.matched_type, trace_id: r.trace_id };
   }
-  throw new Error("SSE 流结束但未收到结果");
+  throw new Error(localeMessage("error.api.sseNoResult"));
 }
 
 export async function listSessions(groupId: GroupId): Promise<SessionDetail[]> {

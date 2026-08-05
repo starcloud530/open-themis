@@ -5,9 +5,11 @@ import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { GroupId } from "@/lib/types";
 import { useGroup } from "@/lib/group-context";
+import { useI18n } from "@/lib/i18n-provider";
 
 /** 业务线下拉：可搜索，适合业务线持续增长；接口仍走 useGroup */
 export function GroupSwitcher({ className }: { className?: string }) {
+  const { t } = useI18n();
   const { groupId, setGroupId, groups, groupsLoading } = useGroup();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -60,7 +62,7 @@ export function GroupSwitcher({ className }: { className?: string }) {
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label="业务线"
+        aria-label={t("groupSwitcher.ariaLabel")}
         onClick={() => setOpen((v) => !v)}
         disabled={groupsLoading || groups.length === 0}
         className={cn(
@@ -78,7 +80,7 @@ export function GroupSwitcher({ className }: { className?: string }) {
       {open && (
         <div
           role="listbox"
-          aria-label="选择业务线"
+          aria-label={t("groupSwitcher.listAriaLabel")}
           className="absolute left-0 top-[calc(100%+0.35rem)] z-50 w-64 overflow-hidden rounded-lg border border-border bg-card shadow-lg"
         >
           <div className="flex items-center gap-2 border-b border-border px-2.5 py-2">
@@ -87,13 +89,13 @@ export function GroupSwitcher({ className }: { className?: string }) {
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索代号 / 名称…"
+              placeholder={t("groupSwitcher.searchPlaceholder")}
               className="h-7 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
           </div>
           <ul className="max-h-64 overflow-auto p-1">
             {filtered.length === 0 ? (
-              <li className="px-3 py-6 text-center text-xs text-muted-foreground">无匹配业务线</li>
+              <li className="px-3 py-6 text-center text-xs text-muted-foreground">{t("groupSwitcher.noMatch")}</li>
             ) : (
               filtered.map((g) => {
                 const active = g.id === groupId;

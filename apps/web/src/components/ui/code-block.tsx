@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n-provider";
 
 export function CodeBlock({
   data,
@@ -13,6 +14,7 @@ export function CodeBlock({
   maxHeight?: string;
   className?: string;
 }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   if (data === undefined || data === null) {
     return <span className="text-muted-foreground">—</span>;
@@ -32,7 +34,7 @@ export function CodeBlock({
         type="button"
         onClick={() => void copy()}
         className="absolute right-2 top-2 rounded-md border border-border bg-card p-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
-        aria-label="复制"
+        aria-label={t("ui.copy")}
       >
         {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
       </button>
