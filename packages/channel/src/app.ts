@@ -21,10 +21,14 @@ import type { TraceQuery } from "@themis/trace-record";
 import { apiFail, apiOk, toReplyApiData, toV0ResponseData } from "./envelope.js";
 import { v0CustomerServiceRequestSchema, v0ToReplyRequest } from "./v0-compat.js";
 
+export type GroupSummary = { id: string; label?: string };
+
 export interface ChannelAppOpts {
   /** 管理台轨迹查询；未注入时 traces 端点返回 501 */
   traceQuery?: TraceQuery;
-  /** 管理台组配置读写（进程内缓存，不落盘）；未注入时返回 501。Auth TBD #19 */
+  /** 可用业务线列表（assets 发现 + 展示名）；未注入时 GET /v1/groups 返回 501 */
+  listGroups?: () => GroupSummary[] | Promise<GroupSummary[]>;
+  /** 管理台组配置读写（磁盘 resolver 的 upsert 会写 assets/）；未注入时返回 501。Auth TBD #19 */
   groupConfigAdmin?: MutableGroupConfigResolver;
   /** 管理台知识库/话术库读写；未注入时 admin 端点返回 501 */
   admin?: {
@@ -418,6 +422,18 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     }
     await admin.store.templates.upsert(parsed.data);
     return c.json({ ok: true });
+  });
+
+  // ------------------------------------------------------------------
+  // 业务线发现（assets 目录扫描；展示名来自组配置 meta）
+  // ------------------------------------------------------------------
+
+  app.get("/v1/groups", async (c) => {
+    if (!opts.listGroups) {
+      return c.json({ error: "groups_unavailable" }, 501);
+    }
+    const groups = await opts.listGroups();
+    return c.json(apiOk({ groups }), 200);
   });
 
   // ------------------------------------------------------------------

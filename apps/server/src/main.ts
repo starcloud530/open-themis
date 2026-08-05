@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { loadConfig } from "@themis/core";
-import { buildRealDeps, seedDemoKb } from "@themis/runtime";
+import { buildRealDeps, discoverAssetGroups, seedDemoKb } from "@themis/runtime";
 import { suitesDir } from "@themis/evals";
 import { createApp } from "./app.js";
 
@@ -18,6 +18,15 @@ const app = createApp(runtime.deps, {
   traceQuery: runtime.traceQuery,
   admin: runtime,
   groupConfigAdmin: runtime.groupConfig,
+  listGroups: () =>
+    discoverAssetGroups(assetsDir).map((id) => {
+      const meta = runtime.groupConfig(id).meta;
+      const displayName =
+        (meta as { display_name?: string }).display_name?.trim() ||
+        meta.name?.trim() ||
+        (meta as { product?: string }).product?.trim();
+      return displayName ? { id, label: displayName } : { id };
+    }),
   ragStorage: runtime.ragStorage,
   eval: {
     casesDir: join(dataDir, "eval-web-cases"),

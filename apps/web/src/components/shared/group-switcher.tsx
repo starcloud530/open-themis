@@ -3,29 +3,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { GROUPS, type GroupId } from "@/lib/types";
+import type { GroupId } from "@/lib/types";
 import { useGroup } from "@/lib/group-context";
 
 /** 业务线下拉：可搜索，适合业务线持续增长；接口仍走 useGroup */
 export function GroupSwitcher({ className }: { className?: string }) {
-  const { groupId, setGroupId } = useGroup();
+  const { groupId, setGroupId, groups, groupsLoading } = useGroup();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const current = GROUPS.find((g) => g.id === groupId) ?? GROUPS[0];
+  const current = groups.find((g) => g.id === groupId) ?? groups[0];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return [...GROUPS];
-    return GROUPS.filter(
+    if (!q) return [...groups];
+    return groups.filter(
       (g) =>
         g.id.toLowerCase().includes(q) ||
-        g.label.toLowerCase().includes(q) ||
-        g.product.toLowerCase().includes(q),
+        (g.label ?? "").toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [groups, query]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +62,7 @@ export function GroupSwitcher({ className }: { className?: string }) {
         aria-expanded={open}
         aria-label="业务线"
         onClick={() => setOpen((v) => !v)}
+        disabled={groupsLoading || groups.length === 0}
         className={cn(
           "inline-flex h-9 min-w-[10.5rem] items-center gap-2 rounded-lg border border-border bg-muted/60 px-3 text-sm shadow-xs",
           "hover:bg-muted transition-colors",
@@ -70,8 +70,8 @@ export function GroupSwitcher({ className }: { className?: string }) {
         )}
       >
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-        <span className="font-mono text-xs tracking-tight">{current.id}</span>
-        <span className="truncate text-muted-foreground">{current.label}</span>
+        <span className="font-mono text-xs tracking-tight">{current?.id ?? groupId}</span>
+        <span className="truncate text-muted-foreground">{current?.label ?? groupId}</span>
         <ChevronsUpDown className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </button>
 
@@ -116,7 +116,7 @@ export function GroupSwitcher({ className }: { className?: string }) {
                         )}
                       />
                       <span className="font-mono text-xs tracking-tight">{g.id}</span>
-                      <span className="truncate text-muted-foreground">{g.label}</span>
+                      <span className="truncate text-muted-foreground">{g.label ?? g.id}</span>
                       {active && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary" />}
                     </button>
                   </li>

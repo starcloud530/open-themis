@@ -29,6 +29,18 @@ Runs offline by default (mock LLM / embedding). For real models, copy `config.ex
 4. **Token accounting** uses provider-reported usage only — no local estimates mixed in.
 5. **No secrets or real business assets in the repo.** Secrets in `config.local.yaml` / env vars; real assets in gitignored `assets/`; demo material in `examples/`.
 
+## Documentation
+
+User-facing docs live in [`docs/`](./docs/) (English) and [`docs/zh-CN/`](./docs/zh-CN/) (简体中文). Edit those Markdown files directly — no separate content tree. After merge to `main`, the [GitHub Pages site](https://starcloud530.github.io/open-themis/) rebuilds automatically.
+
+Local preview:
+
+```bash
+pnpm docs:dev          # hot reload
+pnpm docs:build        # static output → docs/.vitepress/dist
+pnpm docs:preview      # serve the built site
+```
+
 ## PR checklist
 
 CI (`.github/workflows/ci.yml`) runs these **three gates**; run locally before push:

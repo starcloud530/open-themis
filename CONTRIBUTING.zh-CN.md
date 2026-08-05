@@ -29,6 +29,18 @@ pnpm typecheck && pnpm test
 4. **Token 统计** 仅用 provider 回报用量，不混入本地估算。
 5. **仓库内无密钥、无真实业务资产。** 密钥放 `config.local.yaml` / 环境变量；真实资产放 gitignored 的 `assets/`；演示材料在 `examples/`。
 
+## 文档
+
+用户文档位于 [`docs/`](./docs/)（英文）与 [`docs/zh-CN/`](./docs/zh-CN/)（简体中文）。直接编辑这些 Markdown 文件即可，无需维护第二套内容树。合并到 `main` 后，[GitHub Pages 站点](https://starcloud530.github.io/open-themis/) 会自动重新构建。
+
+本地预览：
+
+```bash
+pnpm docs:dev          # 热更新
+pnpm docs:build        # 静态输出 → docs/.vitepress/dist
+pnpm docs:preview      # 预览构建结果
+```
+
 ## PR 检查清单
 
 CI（`.github/workflows/ci.yml`）运行以下**三闸门**；提交前请在本地先跑：

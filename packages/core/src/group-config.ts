@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { parse } from "yaml";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { parse, stringify } from "yaml";
 import {
   defaultGroupConfig,
   groupConfigSchema,
@@ -26,14 +26,29 @@ export function deepMerge(
   return out;
 }
 
-/** 进程内可写组配置解析器：GET 走 resolve，PUT 走 upsert（不落盘，重启丢失） */
+/** 进程内可写组配置解析器：GET 走 resolve，PUT 走 upsert */
 export type MutableGroupConfigResolver = GroupConfigResolver & {
   upsert(groupId: string, config: GroupConfig): GroupConfig;
 };
 
+function groupConfigFilePath(assetsDir: string, groupId: string): string {
+  return join(assetsDir, groupId, "config.yaml");
+}
+
+/** 将已校验的 GroupConfig 写入 assets/{groupId}/config.yaml（仅组策略字段，不含全局密钥） */
+function writeGroupConfigFile(assetsDir: string, groupId: string, config: GroupConfig): void {
+  const file = groupConfigFilePath(assetsDir, groupId);
+  mkdirSync(dirname(file), { recursive: true });
+  const yaml = stringify(config, { lineWidth: 0 });
+  writeFileSync(file, yaml.endsWith("\n") ? yaml : `${yaml}\n`, "utf8");
+}
+
 /**
  * 按组生效配置：effective = deepMerge(全局 config.yaml 相关段, assets/{groupId}/config.yaml)。
- * 组文件缺失时退化为全局默认；结果带缓存。`upsert` 仅更新进程内缓存，不写 assets/。
+ * 组文件缺失时退化为全局默认；结果带缓存。
+ *
+ * **Reload 约定：** `upsert` 立即更新进程内缓存（后续 resolve / GET / reply 热生效）；
+ * 同时写入 `assets/{groupId}/config.yaml`。进程重启后从新实例的磁盘文件重新加载。
  */
 export function createGroupConfigResolver(opts: {
   assetsDir: string;
@@ -51,7 +66,7 @@ export function createGroupConfigResolver(opts: {
       guard: opts.global.guard,
       conversation: opts.global.conversation,
     };
-    const file = join(opts.assetsDir, groupId, "config.yaml");
+    const file = groupConfigFilePath(opts.assetsDir, groupId);
     const groupRaw = existsSync(file)
       ? ((parse(readFileSync(file, "utf8")) ?? {}) as Record<string, unknown>)
       : {};
@@ -66,6 +81,7 @@ export function createGroupConfigResolver(opts: {
       meta: { ...config.meta, group_id: groupId },
     });
     cache.set(groupId, parsed);
+    writeGroupConfigFile(opts.assetsDir, groupId, parsed);
     return parsed;
   }
 
@@ -74,7 +90,7 @@ export function createGroupConfigResolver(opts: {
   return resolver;
 }
 
-/** 无 assets 目录时的纯内存组配置（评测/测试用） */
+/** 无 assets 目录时的纯内存组配置（评测/测试用，upsert 不写盘） */
 export function createInMemoryGroupConfigResolver(
   seed: GroupConfig = defaultGroupConfig,
 ): MutableGroupConfigResolver {

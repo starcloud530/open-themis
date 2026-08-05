@@ -2,7 +2,7 @@
 
 Themis config is `config.example.yaml` at repo root deep-merged with per-group `assets/{groupId}/config.yaml`. Local secrets: `config.local.yaml` (gitignored).
 
-**Today:** edit YAML on disk. **S1 preview tooling** ([epic #14](https://github.com/starcloud530/open-themis/issues/14)) adds `GET`/`PUT /v1/group/config` for in-process tweaks from the [developer playground / ops console (preview)](../../apps/web/README.md); disk persistence lands in [#17](https://github.com/starcloud530/open-themis/issues/17); API auth in [#19](https://github.com/starcloud530/open-themis/issues/19).
+**Today:** edit YAML on disk, or use **S1 preview tooling** ([epic #14](https://github.com/starcloud530/open-themis/issues/14)): `GET`/`PUT /v1/group/config` from the [developer playground / ops console (preview)](../../apps/web/README.md) validates and persists group policy to `assets/{groupId}/config.yaml`. API auth in [#19](https://github.com/starcloud530/open-themis/issues/19).
 
 [简体中文](./zh-CN/guides/config.md)
 
@@ -134,12 +134,14 @@ PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfi
 
 | Behavior | S1 (preview) |
 |----------|----------------|
-| `PUT` persistence | In-process cache only — **restart loses changes** ([#17](https://github.com/starcloud530/open-themis/issues/17) for disk write-back) |
-| Secrets | **Not** exposed — no `llm.api_key` / `embedding.api_key` in `GroupConfig` |
+| `PUT` persistence | Writes validated `GroupConfig` to `assets/{groupId}/config.yaml` (same path as manual edits) |
+| Hot reload | **In-process:** cache updates immediately — subsequent `resolve` / `GET` / `reply` see new config without restart |
+| Cold reload | **Process restart:** new resolver loads from disk (`assets/{groupId}/config.yaml` deep-merged with global config) |
+| Secrets | **Not** exposed — no `llm.api_key` / `embedding.api_key` in `GroupConfig`; PUT never writes global secret fields |
 | Auth | Open in S1; locked down in [#19](https://github.com/starcloud530/open-themis/issues/19) |
 | UI | Settings page: connection today; group policy editor via [#15](https://github.com/starcloud530/open-themis/issues/15) |
 
-On startup, the server still loads `assets/{groupId}/config.yaml` from disk; `PUT` overlays the in-memory resolver until process exit.
+On startup, the server loads `assets/{groupId}/config.yaml` from disk. A `PUT` updates the in-process cache **and** overwrites the group file so changes survive restart.
 
 ## Docker Compose
 

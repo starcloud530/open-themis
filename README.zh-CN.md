@@ -105,11 +105,13 @@ flowchart TD
 | [`evals/`](./evals/) | 评测套件、数据集、runner、P0 CI 闸门——一等公民 |
 | [`examples/`](./examples/) | 脱敏演示资产（如 `G-demo`）；真实业务线复制到 gitignored 的 `assets/` |
 | [`deploy/`](./deploy/) | `docker-compose` 等部署资产 |
-| [`docs/`](./docs/) | 文档站源码与用户旅程文档 |
+| [`docs/`](./docs/) | 文档站源码 — 在 `docs/` 编辑 Markdown；线上站点 [starcloud530.github.io/open-themis](https://starcloud530.github.io/open-themis/) |
 
 `assets/` 存放本地业务配置与话术 / 知识库，**不入库**；演示请用 `examples/G-demo`。内部业务数据与工业评测已迁出，见 [docs/zh-CN/INTERNAL.md](./docs/zh-CN/INTERNAL.md)。
 
 ## 文档
+
+**在线文档：** [https://starcloud530.github.io/open-themis/](https://starcloud530.github.io/open-themis/) · 本地预览：`pnpm docs:dev`（或 `pnpm docs:build && pnpm docs:preview`）
 
 | 文档 | 说明 |
 |------|------|

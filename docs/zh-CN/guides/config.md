@@ -4,7 +4,7 @@
 
 Themis 配置由仓库根 `config.example.yaml` 与每组 `assets/{groupId}/config.yaml` deep-merge 组成。本地秘密文件：`config.local.yaml`（gitignore）。
 
-**当前：** 编辑磁盘 YAML。**S1 预览工具**（[epic #14](https://github.com/starcloud530/open-themis/issues/14)）增加 `GET`/`PUT /v1/group/config`，供[开发者 playground / 运维控制台（预览）](../../../apps/web/README.md) 在进程内调整；落盘见 [#17](https://github.com/starcloud530/open-themis/issues/17)；API 鉴权见 [#19](https://github.com/starcloud530/open-themis/issues/19)。
+**当前：** 编辑磁盘 YAML，或使用 **S1 预览工具**（[epic #14](https://github.com/starcloud530/open-themis/issues/14)）：[开发者 playground / 运维控制台（预览）](../../../apps/web/README.md) 的 `GET`/`PUT /v1/group/config` 会校验并将组策略写入 `assets/{groupId}/config.yaml`。API 鉴权见 [#19](https://github.com/starcloud530/open-themis/issues/19)。
 
 ## 快速复制
 
@@ -134,12 +134,14 @@ PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfi
 
 | 行为 | S1（预览） |
 |------|------------|
-| `PUT` 持久化 | 仅进程内缓存 — **重启即丢失**（落盘 [#17](https://github.com/starcloud530/open-themis/issues/17)） |
-| 密钥 | **不暴露** — `GroupConfig` 无 `llm.api_key` / `embedding.api_key` |
+| `PUT` 持久化 | 将校验后的 `GroupConfig` 写入 `assets/{groupId}/config.yaml`（与手工编辑同路径） |
+| 热更新 | **进程内：** 缓存立即生效 — 后续 `resolve` / `GET` / `reply` 无需重启即可读到新配置 |
+| 冷启动 | **进程重启：** 新 resolver 从磁盘加载（`assets/{groupId}/config.yaml` 与全局配置 deep-merge） |
+| 密钥 | **不暴露** — `GroupConfig` 无 `llm.api_key` / `embedding.api_key`；`PUT` 不会写入全局密钥字段 |
 | 鉴权 | S1 开放；[#19](https://github.com/starcloud530/open-themis/issues/19) 收紧 |
 | UI | Settings：当前为连接配置；组策略编辑 [#15](https://github.com/starcloud530/open-themis/issues/15) |
 
-启动时仍从磁盘加载 `assets/{groupId}/config.yaml`；`PUT` 在进程退出前覆盖内存解析器。
+启动时从磁盘加载 `assets/{groupId}/config.yaml`。`PUT` 会更新进程内缓存**并**覆盖组文件，重启后仍保留变更。
 
 ## Docker Compose
 

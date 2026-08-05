@@ -12,11 +12,13 @@ import type {
   EvalCaseResult,
   EvalSuiteSummary,
   GroupId,
+  GroupSummary,
   KbDocView,
   SessionDetail,
   TraceDetail,
   TraceSummary,
 } from "./types";
+import { DEFAULT_GROUPS } from "./types";
 
 /**
  * UI-only fixture data for NEXT_PUBLIC_USE_MOCK=1.
@@ -652,6 +654,10 @@ let groupConfigStore: Record<string, GroupConfig> = {
 };
 
 export const mockApi = {
+  listGroups(): GroupSummary[] {
+    return DEFAULT_GROUPS.map((g) => ({ ...g }));
+  },
+
   getGroupConfig(groupId: GroupId): GroupConfig {
     const cfg = groupConfigStore[groupId];
     if (!cfg) throw new Error(`Unknown group: ${groupId}`);

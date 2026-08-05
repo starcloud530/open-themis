@@ -1,8 +1,9 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { defaultConfig, defaultGroupConfig, themisConfigSchema } from "@themis/contracts";
+import { parse } from "yaml";
+import { defaultConfig, defaultGroupConfig, groupConfigSchema, themisConfigSchema } from "@themis/contracts";
 import { createGroupConfigResolver, createInMemoryGroupConfigResolver, deepMerge } from "./group-config.js";
 
 const assetsDir = mkdtempSync(join(tmpdir(), "themis-assets-"));
@@ -52,7 +53,7 @@ describe("createGroupConfigResolver", () => {
     expect(cfg.agent.tools).toEqual(["templates", "escalate"]);
   });
 
-  it("upsert 更新进程内缓存，不写盘", () => {
+  it("upsert 更新进程内缓存并写入 assets/{groupId}/config.yaml", () => {
     const resolve = createGroupConfigResolver({ assetsDir, global: defaultConfig });
     const before = resolve("G-upsert");
     expect(before.intercept.blacklist).toEqual([]);
@@ -63,11 +64,35 @@ describe("createGroupConfigResolver", () => {
     });
     expect(updated.intercept.blacklist).toEqual(["blocked-term"]);
     expect(resolve("G-upsert").intercept.blacklist).toEqual(["blocked-term"]);
+
+    const file = join(assetsDir, "G-upsert", "config.yaml");
+    expect(existsSync(file)).toBe(true);
+    const onDisk = groupConfigSchema.parse(parse(readFileSync(file, "utf8")));
+    expect(onDisk.intercept.blacklist).toEqual(["blocked-term"]);
+    expect(onDisk.meta.group_id).toBe("G-upsert");
+  });
+
+  it("upsert 落盘后新 resolver 实例可从磁盘重载", () => {
+    const global = themisConfigSchema.parse({ rag: { top_k: 9 } });
+    const resolver = createGroupConfigResolver({ assetsDir, global });
+    const upserted = resolver.upsert("G-roundtrip", {
+      ...defaultGroupConfig,
+      meta: { ...defaultGroupConfig.meta, group_id: "G-roundtrip", name: "Roundtrip" },
+      agent: { ...defaultGroupConfig.agent, max_iterations: 4 },
+      intercept: { ...defaultGroupConfig.intercept, blacklist: ["persisted"] },
+    });
+
+    const reloaded = createGroupConfigResolver({ assetsDir, global });
+    const cfg = reloaded("G-roundtrip");
+    expect(cfg.agent.max_iterations).toBe(4);
+    expect(cfg.intercept.blacklist).toEqual(["persisted"]);
+    expect(cfg.meta.name).toBe("Roundtrip");
+    expect(cfg).toEqual(upserted);
   });
 });
 
 describe("createInMemoryGroupConfigResolver", () => {
-  it("懒加载默认配置并支持 upsert", () => {
+  it("懒加载默认配置并支持 upsert（不写盘）", () => {
     const resolve = createInMemoryGroupConfigResolver();
     const cfg = resolve.upsert("G-mem", {
       ...defaultGroupConfig,
@@ -75,5 +100,6 @@ describe("createInMemoryGroupConfigResolver", () => {
     });
     expect(cfg.guard.blacklist).toEqual(["x"]);
     expect(resolve("G-mem").guard.blacklist).toEqual(["x"]);
+    expect(existsSync(join(assetsDir, "G-mem", "config.yaml"))).toBe(false);
   });
 });

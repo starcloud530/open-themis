@@ -53,4 +53,4 @@
 
 - 用户可见行为变更须同步文档
 - 真实业务线资产与内部评测不进公开仓；演示用 `examples/G-demo`
-- 文档站框架（Mintlify / Docusaurus）待选型；当前为 Markdown 直链
+- 文档站：VitePress，与 `docs/` 同源 — 在此编辑 Markdown；合并到 `main` 后自动重建站点

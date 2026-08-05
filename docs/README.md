@@ -16,7 +16,7 @@ For open-source contributors and self-hosting users. All links below resolve ins
 | [../examples/G-demo/README.md](../examples/G-demo/README.md) | Mechanism / eval demo line |
 | [../deploy/README.md](../deploy/README.md) | `deploy/` directory notes |
 
-Docs are Markdown in-repo (readable on GitHub). Local preview: `pnpm docs:serve`. A GitHub Pages / VitePress site can sit on top of the same files later.
+Docs are Markdown in-repo (readable on GitHub). **Live site:** [starcloud530.github.io/open-themis](https://starcloud530.github.io/open-themis/) (VitePress + GitHub Pages; rebuilds on merge to `main`). Local preview: `pnpm docs:dev`.
 
 ## Core concepts
 
@@ -56,6 +56,6 @@ Docs are Markdown in-repo (readable on GitHub). Local preview: `pnpm docs:serve`
 
 - User-visible behavior changes must update docs
 - Real business-line assets and internal evals stay out of the public tree; demos use `examples/G-demo`
-- Doc site framework (Mintlify / Docusaurus) not chosen yet; current delivery is Markdown links
+- Doc site: VitePress on the same `docs/` tree — edit Markdown here; site rebuilds on merge to `main`
 
 Chinese documentation: [zh-CN/](./zh-CN/)

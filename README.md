@@ -104,13 +104,15 @@ Session layer (8s merge window, human takeover) wraps `runReply` at the channel 
 | [`evals/`](./evals/) | Eval suites, datasets, runner, P0 CI gate — first-class citizen |
 | [`examples/`](./examples/) | Demo assets; **`G-themis`** = project self-serve helpdesk; `G-demo` = mechanism/eval line |
 | [`deploy/`](./deploy/) | `docker-compose` and deployment scaffolding |
-| [`docs/`](./docs/) | User docs (source Markdown; browse on GitHub or `pnpm docs:serve`) |
+| [`docs/`](./docs/) | User docs — edit Markdown in `docs/`; live site at [starcloud530.github.io/open-themis](https://starcloud530.github.io/open-themis/) |
 
 `assets/` holds local business config and templates / KB — **not committed**; seed with `pnpm demo:setup`. Internal business data and industrial benchmarks were moved out; see [docs/INTERNAL.md](./docs/INTERNAL.md).
 
 This directory (`open-themis`) is the **English-first public internationalization tree** copied from the internal `themis/` workspace. See [OPEN.md](./OPEN.md).
 
 ## Documentation
+
+**Live docs:** [https://starcloud530.github.io/open-themis/](https://starcloud530.github.io/open-themis/) · local preview: `pnpm docs:dev` (or `pnpm docs:build && pnpm docs:preview`)
 
 | Doc | Topic |
 |-----|-------|

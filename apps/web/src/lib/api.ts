@@ -10,6 +10,7 @@ import type {
   EvalCaseResult,
   EvalSuiteSummary,
   GroupId,
+  GroupSummary,
   KbChunkView,
   KbDocView,
   SessionDetail,
@@ -72,6 +73,22 @@ function unwrapGroupConfigEnvelope(envelope: ApiEnvelope<{ config: GroupConfig }
     throw new Error("group config envelope missing data.config");
   }
   return envelope.data.config;
+}
+
+function unwrapGroupsEnvelope(envelope: ApiEnvelope<{ groups: GroupSummary[] }>): GroupSummary[] {
+  if (envelope.code !== 0) {
+    throw new Error(envelope.msg || "groups request failed");
+  }
+  if (!Array.isArray(envelope.data?.groups)) {
+    throw new Error("groups envelope missing data.groups");
+  }
+  return envelope.data.groups;
+}
+
+export async function listGroups(): Promise<GroupSummary[]> {
+  if (USE_MOCK) return mockApi.listGroups();
+  const envelope = await fetchJson<ApiEnvelope<{ groups: GroupSummary[] }>>("/v1/groups");
+  return unwrapGroupsEnvelope(envelope);
 }
 
 export async function getGroupConfig(groupId: GroupId): Promise<GroupConfig> {

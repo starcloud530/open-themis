@@ -28,3 +28,5 @@ benchmark/
 # misc
 .DS_Store
 .metis/
+docs/.vitepress/cache
+docs/.vitepress/dist

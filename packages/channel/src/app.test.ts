@@ -301,6 +301,31 @@ describe("createChannelApp", () => {
     expect((await app.request("/v1/traces/missing-id")).status).toBe(404);
   });
 
+  it("GET /v1/groups：未注入 501，注入后返回业务线列表", async () => {
+    const bare = createChannelApp(buildMockDeps());
+    expect((await bare.request("/v1/groups")).status).toBe(501);
+
+    const app = createChannelApp(buildMockDeps(), {
+      listGroups: () => [
+        { id: "G-alpha", label: "Alpha line" },
+        { id: "G-beta" },
+      ],
+    });
+    const res = await app.request("/v1/groups");
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      code: number;
+      msg: string;
+      data: { groups: Array<{ id: string; label?: string }> };
+    };
+    expect(json.code).toBe(0);
+    expect(json.msg).toBe("success");
+    expect(json.data.groups).toEqual([
+      { id: "G-alpha", label: "Alpha line" },
+      { id: "G-beta" },
+    ]);
+  });
+
   it("GET/PUT /v1/group/config：未注入 501，Zod 拒绝无效 body，PUT 后 GET 一致", async () => {
     const bare = createChannelApp(buildMockDeps());
     expect((await bare.request("/v1/group/config?group_id=G1")).status).toBe(501);

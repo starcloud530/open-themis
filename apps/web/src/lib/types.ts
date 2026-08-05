@@ -68,9 +68,17 @@ export type EvalSuiteSummary = {
   pass_rate: number;
 };
 
-export const GROUPS = [
-  { id: "G-themis", label: "Themis Helpdesk", product: "Themis" },
-  { id: "G-demo", label: "Demo line", product: "Demo" },
-] as const;
+/** 业务线摘要（来自 GET /v1/groups） */
+export type GroupSummary = {
+  id: string;
+  label?: string;
+};
 
-export type GroupId = (typeof GROUPS)[number]["id"];
+/** 动态业务线 id；离线 mock 默认含 G-themis / G-demo */
+export type GroupId = string;
+
+/** Mock / 离线默认业务线（非运行时唯一来源） */
+export const DEFAULT_GROUPS: GroupSummary[] = [
+  { id: "G-themis", label: "Themis Helpdesk" },
+  { id: "G-demo", label: "Demo line" },
+];
