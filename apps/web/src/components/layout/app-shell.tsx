@@ -9,7 +9,6 @@ import {
   Settings,
   Moon,
   Sun,
-  Bot,
   Activity,
   FlaskConical,
 } from "lucide-react";
@@ -84,8 +83,14 @@ export function Sidebar() {
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-card">
       <div className="flex h-14 items-center gap-2 border-b border-border px-4">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <Bot className="h-4 w-4" />
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center">
+          <img
+            src="/brand/logo-mark.svg"
+            alt="Themis"
+            width={32}
+            height={32}
+            className="h-8 w-8"
+          />
         </div>
         <div>
           <div className="text-sm font-semibold">Themis</div>

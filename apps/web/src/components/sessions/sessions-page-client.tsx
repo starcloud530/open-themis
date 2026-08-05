@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
 import { useGroup } from "@/lib/group-context";
+import { useI18n } from "@/lib/i18n-provider";
 import { listSessions, formatApiError } from "@/lib/api";
 import type { SessionDetail } from "@/lib/types";
 import { formatTs } from "@/lib/utils";
@@ -14,48 +15,52 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConvStateBadge } from "@/components/shared/badges";
 import { ApiErrorBanner } from "@/components/shared/api-error-banner";
 
-const columns: DataTableColumn<SessionDetail>[] = [
-  {
-    id: "id",
-    header: "会话 ID",
-    sortValue: (s) => s.conversation_id,
-    cell: (s) => (
-      <Link
-        href={`/sessions/${s.conversation_id}`}
-        className="font-mono text-xs text-primary hover:underline"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {s.conversation_id}
-      </Link>
-    ),
-  },
-  {
-    id: "state",
-    header: "状态",
-    cell: (s) => <ConvStateBadge state={s.state} />,
-  },
-  {
-    id: "messages",
-    header: "消息数",
-    sortValue: (s) => s.messages.length,
-    cell: (s) => <span className="tabular-nums">{s.messages.length}</span>,
-    className: "text-muted-foreground",
-  },
-  {
-    id: "updated",
-    header: "更新时间",
-    sortValue: (s) => s.updated_at,
-    cell: (s) => (
-      <span className="text-xs text-muted-foreground tabular-nums">{formatTs(s.updated_at)}</span>
-    ),
-  },
-];
-
 export function SessionsPageClient() {
   const { groupId } = useGroup();
+  const { t } = useI18n();
   const [sessions, setSessions] = useState<SessionDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const columns: DataTableColumn<SessionDetail>[] = useMemo(
+    () => [
+      {
+        id: "id",
+        header: t("sessions.col.id"),
+        sortValue: (s) => s.conversation_id,
+        cell: (s) => (
+          <Link
+            href={`/sessions/${s.conversation_id}`}
+            className="font-mono text-xs text-primary hover:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {s.conversation_id}
+          </Link>
+        ),
+      },
+      {
+        id: "state",
+        header: t("sessions.col.state"),
+        cell: (s) => <ConvStateBadge state={s.state} />,
+      },
+      {
+        id: "messages",
+        header: t("sessions.col.messages"),
+        sortValue: (s) => s.messages.length,
+        cell: (s) => <span className="tabular-nums">{s.messages.length}</span>,
+        className: "text-muted-foreground",
+      },
+      {
+        id: "updated",
+        header: t("sessions.col.updated"),
+        sortValue: (s) => s.updated_at,
+        cell: (s) => (
+          <span className="text-xs text-muted-foreground tabular-nums">{formatTs(s.updated_at)}</span>
+        ),
+      },
+    ],
+    [t],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,8 +81,8 @@ export function SessionsPageClient() {
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader
-        title="会话查看"
-        description={`${groupId} 业务线会话列表`}
+        title={t("sessions.title")}
+        description={t("sessions.description", { groupId })}
       />
 
       {error && <ApiErrorBanner message={error} onRetry={() => void load()} />}
@@ -97,8 +102,8 @@ export function SessionsPageClient() {
           emptyState={
             <EmptyState
               icon={<MessageSquare className="h-5 w-5" />}
-              title="暂无会话"
-              description="接入 webhook 后，线上用户会话将在此展示"
+              title={t("sessions.empty.title")}
+              description={t("sessions.empty.description")}
             />
           }
         />

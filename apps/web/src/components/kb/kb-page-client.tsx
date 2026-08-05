@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Boxes, FileText, FlaskConical, MessageSquareText, Play } from "lucide-react";
 import type { EvalCase, QaTemplate } from "@themis/contracts";
 import { useGroup } from "@/lib/group-context";
+import { useI18n } from "@/lib/i18n-provider";
 import { formatApiError, listKbDocs, listQaTemplates, listEvalCases } from "@/lib/api";
 import { loadEvalCases, saveEvalCases } from "@/lib/eval-store";
 import type { KbDocView } from "@/lib/types";
@@ -27,6 +28,7 @@ function isTabId(value: string): value is TabId {
 
 export function KbPageClient() {
   const { groupId, groupLabel } = useGroup();
+  const { t } = useI18n();
   const [tab, setTab] = useState<TabId>("docs");
   const [docs, setDocs] = useState<KbDocView[]>([]);
   const [templates, setTemplates] = useState<QaTemplate[]>([]);
@@ -95,17 +97,17 @@ export function KbPageClient() {
   };
 
   const tabs: TabItem<TabId>[] = [
-    { id: "docs", label: "文档", icon: <FileText className="h-4 w-4" />, count: docs.length },
+    { id: "docs", label: t("kb.tab.docs"), icon: <FileText className="h-4 w-4" />, count: docs.length },
     {
       id: "qa",
-      label: "话术库",
+      label: t("kb.tab.qa"),
       icon: <MessageSquareText className="h-4 w-4" />,
       count: templates.length,
     },
-    { id: "playground", label: "测试 Playground", icon: <Play className="h-4 w-4" /> },
+    { id: "playground", label: t("kb.tab.playground"), icon: <Play className="h-4 w-4" /> },
     {
       id: "dataset",
-      label: "测试集",
+      label: t("kb.tab.dataset"),
       icon: <FlaskConical className="h-4 w-4" />,
       count: cases.length,
     },
@@ -114,25 +116,25 @@ export function KbPageClient() {
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader
-        title="知识库工作台"
-        description={`${groupLabel}（${groupId}）的文档、话术、在线测试与评测集，数据按业务线隔离`}
+        title={t("kb.title")}
+        description={t("kb.description", { groupLabel, groupId })}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon={<FileText className="h-4 w-4" />} label="知识库文档" value={docs.length} />
+        <StatCard icon={<FileText className="h-4 w-4" />} label={t("kb.stat.docs")} value={docs.length} />
         <StatCard
           icon={<MessageSquareText className="h-4 w-4" />}
-          label="QA 话术族"
+          label={t("kb.stat.qa")}
           value={templates.length}
         />
         <StatCard
           icon={<FlaskConical className="h-4 w-4" />}
-          label="测试集用例"
+          label={t("kb.stat.cases")}
           value={cases.length}
         />
         <StatCard
           icon={<Boxes className="h-4 w-4" />}
-          label="当前业务线"
+          label={t("kb.stat.businessLine")}
           value={<span className="font-mono text-base">{groupId}</span>}
           sub={groupLabel}
         />

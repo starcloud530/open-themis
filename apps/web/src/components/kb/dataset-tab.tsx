@@ -11,6 +11,8 @@ import {
   slugifyQuery,
 } from "@/lib/eval-store";
 import { deleteEvalCase, formatApiError, saveEvalCase } from "@/lib/api";
+import { useI18n } from "@/lib/i18n-provider";
+import type { MessageKey } from "@/lib/i18n";
 import type { GroupId } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,10 +29,10 @@ export type DatasetPrefill = {
   goldAnswer?: string | null;
 };
 
-const INPUT_TYPE_OPTIONS: { value: InputType; label: string }[] = [
-  { value: 0, label: "0 自动回复" },
-  { value: 1, label: "1 转人工" },
-  { value: 2, label: "2 AI 建议" },
+const INPUT_TYPE_OPTIONS: { value: InputType; key: MessageKey }[] = [
+  { value: 0, key: "kb.dataset.inputType.auto" },
+  { value: 1, key: "kb.dataset.inputType.transfer" },
+  { value: 2, key: "kb.dataset.inputType.suggest" },
 ];
 
 const CUSTOM_SUITE = "__custom__";
@@ -77,6 +79,7 @@ export function DatasetTab({
   prefill: DatasetPrefill | null;
   onPrefillConsumed: () => void;
 }) {
+  const { t } = useI18n();
   const [form, setForm] = useState<FormState>(() => emptyForm());
   const [savedFlash, setSavedFlash] = useState(false);
   const [exportSuite, setExportSuite] = useState("all");
@@ -167,8 +170,8 @@ export function DatasetTab({
     <div className="grid gap-5 lg:grid-cols-5">
       <Card className="h-fit lg:col-span-2 lg:sticky lg:top-4">
         <CardHeader>
-          <CardTitle className="text-sm">新建用例</CardTitle>
-          <CardDescription>存于浏览器本地，按 {groupId} 隔离；导出为 JSONL 后交给评测跑批</CardDescription>
+          <CardTitle className="text-sm">{t("kb.dataset.newCase")}</CardTitle>
+          <CardDescription>{t("kb.dataset.newCaseDesc", { groupId })}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-3.5">
@@ -195,12 +198,12 @@ export function DatasetTab({
                       {s}
                     </option>
                   ))}
-                  <option value={CUSTOM_SUITE}>自定义…</option>
+                  <option value={CUSTOM_SUITE}>{t("kb.dataset.customSuite")}</option>
                 </Select>
               </div>
               {form.suite === CUSTOM_SUITE ? (
                 <div className="space-y-1.5">
-                  <Label>自定义 suite</Label>
+                  <Label>{t("kb.dataset.customSuiteLabel")}</Label>
                   <Input
                     required
                     value={form.customSuite}
@@ -253,7 +256,7 @@ export function DatasetTab({
                         onChange={() => toggleInputType(opt.value)}
                       />
                       {checked && <Check className="h-3 w-3" />}
-                      {opt.label}
+                      {t(opt.key)}
                     </label>
                   );
                 })}
@@ -265,7 +268,7 @@ export function DatasetTab({
                 rows={3}
                 value={form.goldAnswers}
                 onChange={(e) => setForm({ ...form, goldAnswers: e.target.value })}
-                placeholder="命中任意一条视为通过"
+                placeholder={t("kb.dataset.placeholder.gold")}
               />
             </div>
             <div className="space-y-1.5">
@@ -274,7 +277,7 @@ export function DatasetTab({
                 rows={2}
                 value={form.forbiddenPatterns}
                 onChange={(e) => setForm({ ...form, forbiddenPatterns: e.target.value })}
-                placeholder="回复中不允许出现的内容，如跨库话术"
+                placeholder={t("kb.dataset.placeholder.forbidden")}
               />
             </div>
             <div className="space-y-1.5">
@@ -282,7 +285,7 @@ export function DatasetTab({
               <Input
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                placeholder="备注"
+                placeholder={t("kb.dataset.placeholder.notes")}
               />
             </div>
             {previewId && (
@@ -299,10 +302,10 @@ export function DatasetTab({
             >
               {savedFlash ? (
                 <>
-                  <Check className="h-4 w-4" /> 已保存
+                  <Check className="h-4 w-4" /> {t("kb.dataset.saved")}
                 </>
               ) : (
-                "保存用例"
+                t("kb.dataset.saveCase")
               )}
             </Button>
           </form>
@@ -313,14 +316,14 @@ export function DatasetTab({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-sm">用例列表</CardTitle>
+              <CardTitle className="text-sm">{t("kb.dataset.listTitle")}</CardTitle>
               <CardDescription className="mt-1 tabular-nums">
-                {cases.length} 条用例 · localStorage
+                {t("kb.dataset.listDesc", { count: String(cases.length) })}
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
               <Select value={exportSuite} onChange={(e) => setExportSuite(e.target.value)} className="h-8 text-xs">
-                <option value="all">所有 suite</option>
+                <option value="all">{t("kb.dataset.exportAll")}</option>
                 {suites.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -328,7 +331,7 @@ export function DatasetTab({
                 ))}
               </Select>
               <Button variant="outline" size="sm" onClick={handleExport} disabled={exportable.length === 0}>
-                <Download className="h-3.5 w-3.5" /> 导出 JSONL
+                <Download className="h-3.5 w-3.5" /> {t("kb.dataset.exportJsonl")}
               </Button>
             </div>
           </div>
@@ -339,10 +342,8 @@ export function DatasetTab({
               <div className="rounded-xl border border-border bg-muted p-3 text-muted-foreground">
                 <FlaskConical className="h-6 w-6" />
               </div>
-              <p className="text-sm font-medium">暂无测试用例</p>
-              <p className="text-xs text-muted-foreground">
-                在左侧手动创建，或在测试 Playground 中将结果一键加入测试集
-              </p>
+              <p className="text-sm font-medium">{t("kb.dataset.empty.title")}</p>
+              <p className="text-xs text-muted-foreground">{t("kb.dataset.empty.description")}</p>
             </div>
           ) : (
             <div className="space-y-2">

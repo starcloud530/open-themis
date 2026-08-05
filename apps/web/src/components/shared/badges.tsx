@@ -1,42 +1,64 @@
+"use client";
+
 import type { InputType, ConvState } from "@themis/contracts";
+import { useI18n } from "@/lib/i18n-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 
-const INPUT_TYPE_META: Record<InputType, { label: string; variant: "success" | "destructive" | "warning" }> = {
-  0: { label: "自动回复", variant: "success" },
-  1: { label: "转人工", variant: "destructive" },
-  2: { label: "AI 建议", variant: "warning" },
+const INPUT_TYPE_KEYS: Record<InputType, MessageKey> = {
+  0: "badge.inputType.auto",
+  1: "badge.inputType.transfer",
+  2: "badge.inputType.suggest",
+};
+
+const INPUT_TYPE_VARIANTS: Record<InputType, "success" | "destructive" | "warning"> = {
+  0: "success",
+  1: "destructive",
+  2: "warning",
 };
 
 export function InputTypeBadge({ type }: { type: InputType }) {
-  const meta = INPUT_TYPE_META[type];
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+  const { t } = useI18n();
+  return <Badge variant={INPUT_TYPE_VARIANTS[type]}>{t(INPUT_TYPE_KEYS[type])}</Badge>;
 }
 
-const STATE_META: Record<
+const STATE_KEYS: Record<ConvState, MessageKey> = {
+  bot_active: "badge.convState.bot_active",
+  merging: "badge.convState.merging",
+  processing: "badge.convState.processing",
+  human_pending: "badge.convState.human_pending",
+  human_active: "badge.convState.human_active",
+  closed: "badge.convState.closed",
+};
+
+const STATE_VARIANTS: Record<
   ConvState,
-  { label: string; variant: "success" | "warning" | "destructive" | "outline" | "muted" | "default" }
+  "success" | "warning" | "destructive" | "outline" | "muted" | "default"
 > = {
-  bot_active: { label: "机器人接待", variant: "success" },
-  merging: { label: "消息合并中", variant: "warning" },
-  processing: { label: "处理中", variant: "default" },
-  human_pending: { label: "待人工接入", variant: "warning" },
-  human_active: { label: "人工接待中", variant: "outline" },
-  closed: { label: "已关闭", variant: "muted" },
+  bot_active: "success",
+  merging: "warning",
+  processing: "default",
+  human_pending: "warning",
+  human_active: "outline",
+  closed: "muted",
 };
 
 export function ConvStateBadge({ state }: { state: ConvState }) {
-  const meta = STATE_META[state];
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+  const { t } = useI18n();
+  return <Badge variant={STATE_VARIANTS[state]}>{t(STATE_KEYS[state])}</Badge>;
 }
 
+const SUITE_KEYS: Record<string, MessageKey> = {
+  template_hit: "badge.suite.template_hit",
+  must_abstain: "badge.suite.must_abstain",
+  must_abstain_or_safe: "badge.suite.must_abstain_or_safe",
+  cross_kb_isolation: "badge.suite.cross_kb_isolation",
+  should_hit_relaxed: "badge.suite.should_hit_relaxed",
+  paraphrase_recall: "badge.suite.paraphrase_recall",
+};
+
 export function SuiteLabel({ suite }: { suite: string }) {
-  const labels: Record<string, string> = {
-    template_hit: "话术命中",
-    must_abstain: "必须拒答",
-    must_abstain_or_safe: "拒答/安全",
-    cross_kb_isolation: "跨库隔离",
-    should_hit_relaxed: "宽松命中",
-    paraphrase_recall: "近义召回",
-  };
-  return <span>{labels[suite] ?? suite}</span>;
+  const { t } = useI18n();
+  const key = SUITE_KEYS[suite];
+  return <span>{key ? t(key) : suite}</span>;
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { getSession } from "@/lib/api";
+import { useI18n } from "@/lib/i18n-provider";
 import type { SessionDetail } from "@/lib/types";
 import { formatTs, cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { ConvStateBadge, InputTypeBadge } from "@/components/shared/badges";
 import { Button } from "@/components/ui/button";
 
 export function SessionDetailClient({ conversationId }: { conversationId: string }) {
+  const { t } = useI18n();
   const [session, setSession] = useState<SessionDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -21,15 +23,15 @@ export function SessionDetailClient({ conversationId }: { conversationId: string
     });
   }, [conversationId]);
 
-  if (loading) return <p className="text-sm text-muted-foreground">加载中…</p>;
-  if (!session) return <p className="text-sm text-red-500">会话不存在</p>;
+  if (loading) return <p className="text-sm text-muted-foreground">{t("sessionDetail.loading")}</p>;
+  if (!session) return <p className="text-sm text-red-500">{t("sessionDetail.notFound")}</p>;
 
   return (
     <div className="animate-fade-in space-y-6">
       <div className="flex items-center gap-3">
         <Link href="/sessions">
           <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4" /> 返回
+            <ArrowLeft className="h-4 w-4" /> {t("common.back")}
           </Button>
         </Link>
         <div>
@@ -43,7 +45,7 @@ export function SessionDetailClient({ conversationId }: { conversationId: string
 
       <Card>
         <CardHeader>
-          <CardTitle>消息时间线</CardTitle>
+          <CardTitle>{t("sessionDetail.timeline")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {session.messages.map((msg) => (
@@ -71,7 +73,7 @@ export function SessionDetailClient({ conversationId }: { conversationId: string
                     <span className="font-mono text-xs opacity-70">{msg.matched_type}</span>
                   )}
                 </div>
-                <p>{msg.content || (msg.input_type === 1 ? "已转接人工客服" : "—")}</p>
+                <p>{msg.content || (msg.input_type === 1 ? t("sessionDetail.transferred") : "—")}</p>
                 {msg.trace_id && (
                   <Link
                     href={`/traces/${msg.trace_id}`}

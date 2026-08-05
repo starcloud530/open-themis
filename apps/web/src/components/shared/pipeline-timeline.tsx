@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import type { SpanKind } from "@themis/contracts";
+import { useI18n } from "@/lib/i18n-provider";
+import { spanKindLabel } from "@/lib/i18n";
 import { cn, formatDuration } from "@/lib/utils";
 import { CodeBlock } from "@/components/ui/code-block";
 
@@ -25,17 +27,6 @@ const KIND_COLORS: Record<string, string> = {
   fallback: "bg-slate-400",
 };
 
-const KIND_LABELS: Record<string, string> = {
-  intercept: "拦截",
-  translate: "翻译",
-  router: "意图路由",
-  recall: "召回",
-  gate: "门控",
-  generate: "生成",
-  guard: "审核",
-  fallback: "兜底",
-};
-
 export function PipelineTimeline({
   spans,
   running,
@@ -47,6 +38,9 @@ export function PipelineTimeline({
   meta?: Partial<Record<string, { label: string; icon?: ReactNode }>>;
   layout?: "vertical" | "horizontal";
 }) {
+  const { t } = useI18n();
+  const labelFor = (kind: string) => meta?.[kind]?.label ?? spanKindLabel(t, kind);
+
   if (spans.length === 0 && !running) return null;
 
   if (layout === "horizontal") {
@@ -59,7 +53,7 @@ export function PipelineTimeline({
               key={`${span.kind}_${i}`}
               className={cn("h-full transition-all", KIND_COLORS[span.kind] ?? "bg-primary")}
               style={{ width: `${Math.max((span.ms / totalMs) * 100, 4)}%` }}
-              title={`${meta?.[span.kind]?.label ?? KIND_LABELS[span.kind] ?? span.kind} ${formatDuration(span.ms)}`}
+              title={`${labelFor(span.kind)} ${formatDuration(span.ms)}`}
             />
           ))}
         </div>
@@ -67,7 +61,7 @@ export function PipelineTimeline({
           {spans.map((span, i) => (
             <span key={`${span.kind}_${i}`} className="inline-flex items-center gap-1.5 text-xs">
               <span className={cn("h-2 w-2 rounded-full", KIND_COLORS[span.kind] ?? "bg-primary")} />
-              {meta?.[span.kind]?.label ?? KIND_LABELS[span.kind] ?? span.kind}
+              {labelFor(span.kind)}
               <span className="tabular-nums text-muted-foreground">{formatDuration(span.ms)}</span>
             </span>
           ))}
@@ -86,7 +80,7 @@ export function PipelineTimeline({
           <div className="flex items-center gap-2">
             <span className={cn("h-2 w-2 rounded-full", KIND_COLORS[span.kind] ?? "bg-primary")} />
             <span className="text-xs font-medium">
-              {meta?.[span.kind]?.label ?? KIND_LABELS[span.kind] ?? span.kind}
+              {labelFor(span.kind)}
             </span>
             <span className="font-mono text-[11px] text-muted-foreground">{span.kind}</span>
             <span className="ml-auto text-xs tabular-nums text-muted-foreground">
@@ -114,7 +108,7 @@ export function PipelineTimeline({
       {running && (
         <div className="flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          管线执行中…
+          {t("span.running")}
         </div>
       )}
     </div>

@@ -1,28 +1,22 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
   ChevronRight,
   CornerDownLeft,
   ExternalLink,
-  Filter,
   FlaskConical,
-  GitBranch,
   Languages,
-  LifeBuoy,
   Loader2,
   RotateCcw,
-  Search,
   Send,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  Terminal,
 } from "lucide-react";
 import type { InputType, ReplyResponse, SpanKind } from "@themis/contracts";
 import { formatApiError, sendReply, sendReplyStream } from "@/lib/api";
+import { useI18n } from "@/lib/i18n-provider";
+import type { MessageKey } from "@/lib/i18n";
 import type { GroupId } from "@/lib/types";
 import { cn, formatDuration } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -32,46 +26,35 @@ import { Select, Textarea } from "@/components/ui/input";
 import { PipelineTimeline } from "@/components/shared/pipeline-timeline";
 import type { DatasetPrefill } from "./dataset-tab";
 
-const LANGUAGE_OPTIONS = [
-  { value: "", label: "跟随消息语言" },
-  { value: "zh-CN", label: "中文 (zh-CN)" },
-  { value: "zh", label: "中文 (zh)" },
-  { value: "en", label: "English (en)" },
+const LANGUAGE_OPTION_KEYS = [
+  { value: "", key: "kb.playground.lang.auto" as MessageKey },
+  { value: "zh-CN", key: "kb.playground.lang.zhCN" as MessageKey },
+  { value: "zh", key: "kb.playground.lang.zh" as MessageKey },
+  { value: "en", key: "kb.playground.lang.en" as MessageKey },
 ] as const;
 
-const SPAN_META: Partial<Record<SpanKind, { label: string; icon: ReactNode }>> = {
-  intercept: { label: "拦截", icon: <Filter className="h-3.5 w-3.5" /> },
-  translate: { label: "翻译", icon: <Languages className="h-3.5 w-3.5" /> },
-  router: { label: "意图路由", icon: <GitBranch className="h-3.5 w-3.5" /> },
-  recall: { label: "召回", icon: <Search className="h-3.5 w-3.5" /> },
-  gate: { label: "门控", icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
-  generate: { label: "生成", icon: <Sparkles className="h-3.5 w-3.5" /> },
-  guard: { label: "审核", icon: <ShieldCheck className="h-3.5 w-3.5" /> },
-  fallback: { label: "兜底", icon: <LifeBuoy className="h-3.5 w-3.5" /> },
+const INPUT_TYPE_KEYS: Record<InputType, MessageKey> = {
+  0: "badge.inputType.auto",
+  1: "badge.inputType.transfer",
+  2: "badge.inputType.suggest",
 };
 
-const INPUT_TYPE_META: Record<InputType, { label: string; className: string }> = {
-  0: {
-    label: "自动回复",
-    className: "bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:text-emerald-400",
-  },
-  1: {
-    label: "转人工",
-    className: "bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-400",
-  },
-  2: {
-    label: "AI 建议",
-    className: "bg-blue-500/15 text-blue-700 ring-1 ring-blue-500/30 dark:text-blue-400",
-  },
+const INPUT_TYPE_CLASS: Record<InputType, string> = {
+  0: "bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:text-emerald-400",
+  1: "bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-400",
+  2: "bg-blue-500/15 text-blue-700 ring-1 ring-blue-500/30 dark:text-blue-400",
 };
 
 function InputTypePill({ type }: { type: InputType }) {
-  const meta = INPUT_TYPE_META[type];
+  const { t } = useI18n();
   return (
     <span
-      className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium", meta.className)}
+      className={cn(
+        "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium",
+        INPUT_TYPE_CLASS[type],
+      )}
     >
-      {meta.label}
+      {t(INPUT_TYPE_KEYS[type])}
     </span>
   );
 }
@@ -132,6 +115,7 @@ export function PlaygroundTab({
   groupId: GroupId;
   onAddToDataset: (prefill: DatasetPrefill) => void;
 }) {
+  const { t } = useI18n();
   const [conversationId, setConversationId] = useState("");
   const [input, setInput] = useState("");
   const [languageCode, setLanguageCode] = useState("");
@@ -226,13 +210,13 @@ export function PlaygroundTab({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-sm">发送测试消息</CardTitle>
+            <CardTitle className="text-sm">{t("kb.playground.sendTitle")}</CardTitle>
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs text-muted-foreground">
                 {conversationId || "…"}
               </span>
               <Button variant="ghost" size="sm" onClick={resetConversation}>
-                <RotateCcw className="h-3.5 w-3.5" /> 重置会话
+                <RotateCcw className="h-3.5 w-3.5" /> {t("kb.playground.resetConversation")}
               </Button>
             </div>
           </div>
@@ -241,22 +225,20 @@ export function PlaygroundTab({
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <Languages className="h-3.5 w-3.5" />
-              回复语言
+              {t("kb.playground.replyLanguage")}
               <Select
                 className="h-8 w-[160px] text-xs"
                 value={languageCode}
                 onChange={(e) => setLanguageCode(e.target.value)}
               >
-                {LANGUAGE_OPTIONS.map((o) => (
+                {LANGUAGE_OPTION_KEYS.map((o) => (
                   <option key={o.value || "auto"} value={o.value}>
-                    {o.label}
+                    {t(o.key)}
                   </option>
                 ))}
               </Select>
             </label>
-            <p className="text-xs text-muted-foreground">
-              每次发送都会写入 Trace，可在结果中跳转详情 / 可观测性
-            </p>
+            <p className="text-xs text-muted-foreground">{t("kb.playground.traceHint")}</p>
           </div>
           <Textarea
             rows={3}
@@ -268,15 +250,15 @@ export function PlaygroundTab({
                 void send();
               }
             }}
-            placeholder={`以用户身份向 ${groupId} 提问，如 "How to cancel subscription?"`}
+            placeholder={t("kb.playground.placeholder", { groupId })}
           />
           <div className="flex items-center justify-between">
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              <CornerDownLeft className="h-3 w-3" /> Cmd + Enter 发送
+              <CornerDownLeft className="h-3 w-3" /> {t("kb.playground.sendShortcut")}
             </p>
             <Button onClick={() => void send()} disabled={sending || !input.trim()}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              发送
+              {t("kb.playground.send")}
             </Button>
           </div>
         </CardContent>
@@ -287,10 +269,8 @@ export function PlaygroundTab({
           <div className="rounded-xl border border-border bg-muted p-3 text-muted-foreground">
             <FlaskConical className="h-6 w-6" />
           </div>
-          <p className="text-sm font-medium">还没有测试记录</p>
-          <p className="text-xs text-muted-foreground">
-            发送一条消息，实时观察 拦截 → 翻译 → 路由 → 召回 → 门控 → 生成 → 审核 管线
-          </p>
+          <p className="text-sm font-medium">{t("kb.playground.empty.title")}</p>
+          <p className="text-xs text-muted-foreground">{t("kb.playground.empty.description")}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -301,7 +281,7 @@ export function PlaygroundTab({
                   <p className="text-sm font-medium leading-relaxed">{turn.query}</p>
                   {!turn.streamed && turn.status !== "error" && (
                     <Badge variant="muted" className="shrink-0">
-                      非流式
+                      {t("kb.playground.nonStreaming")}
                     </Badge>
                   )}
                 </div>
@@ -309,7 +289,7 @@ export function PlaygroundTab({
                 {turn.status === "done" && turn.result && (
                   <div className="grid gap-3 lg:grid-cols-2">
                     <div>
-                      <p className="mb-2 text-xs font-medium text-muted-foreground">管线</p>
+                      <p className="mb-2 text-xs font-medium text-muted-foreground">{t("kb.playground.pipeline")}</p>
                       <PipelineTimeline spans={turn.spans} layout="vertical" />
                     </div>
                     <div className="rounded-lg border border-border bg-muted/40 p-3.5">
@@ -328,7 +308,7 @@ export function PlaygroundTab({
                       <Link
                         href={`/traces/${turn.result.trace_id}`}
                         className="ml-auto flex items-center gap-1 font-mono text-xs text-primary hover:underline"
-                        title="查看本次 Trace 详情（含 span）"
+                        title={t("kb.playground.traceTitle")}
                       >
                         Trace {turn.result.trace_id.slice(0, 8)}…
                         <ExternalLink className="h-3 w-3" />
@@ -336,7 +316,7 @@ export function PlaygroundTab({
                     </div>
                     <p className="mt-2.5 text-sm leading-relaxed">
                       {turn.result.reply ?? (
-                        <span className="text-muted-foreground">（转人工，无自动回复）</span>
+                        <span className="text-muted-foreground">{t("kb.playground.noAutoReply")}</span>
                       )}
                     </p>
                     <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
@@ -344,10 +324,10 @@ export function PlaygroundTab({
                         href="/observability"
                         className="inline-flex h-8 items-center rounded-lg px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
-                        可观测性列表
+                        {t("kb.playground.observabilityLink")}
                       </Link>
                       <Button variant="outline" size="sm" onClick={() => handleAddToDataset(turn)}>
-                        <FlaskConical className="h-3.5 w-3.5" /> 加入测试集
+                        <FlaskConical className="h-3.5 w-3.5" /> {t("kb.playground.addToDataset")}
                       </Button>
                     </div>
                     </div>

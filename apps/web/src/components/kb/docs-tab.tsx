@@ -11,6 +11,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { createKbDoc, deleteKbDoc, formatApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n-provider";
+import type { MessageKey } from "@/lib/i18n";
 import type { GroupId, KbDocView } from "@/lib/types";
 import { cn, formatTs } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -23,8 +25,13 @@ import { Progress } from "@/components/ui/progress";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 
-/** 后端 POST 为同步长调用，阶段进度在客户端按计时器推进，入库以真实返回为准 */
-const STAGES = ["解析", "翻译", "向量化", "入库"] as const;
+/** Backend POST is a long sync call; stage progress is client-side until the real response. */
+const STAGE_KEYS = [
+  "kb.docs.stage.parse",
+  "kb.docs.stage.translate",
+  "kb.docs.stage.vectorize",
+  "kb.docs.stage.ingest",
+] as const satisfies readonly MessageKey[];
 
 type QueueItem = {
   id: string;
@@ -49,14 +56,16 @@ function titleFromFile(filename: string, content: string): string {
 }
 
 function StageSteps({ item }: { item: QueueItem }) {
+  const { t } = useI18n();
   return (
     <div className="mt-2.5 flex items-center gap-1.5">
-      {STAGES.map((label, i) => {
+      {STAGE_KEYS.map((key, i) => {
+        const label = t(key);
         const isDone =
           item.status === "done" || (item.status === "processing" && i < item.stage);
         const isActive = item.status === "processing" && i === item.stage;
         return (
-          <div key={label} className="flex items-center gap-1.5">
+          <div key={key} className="flex items-center gap-1.5">
             {i > 0 && (
               <span
                 className={cn(
@@ -98,6 +107,7 @@ export function DocsTab({
   onReload: () => Promise<void>;
   onError: (message: string | null) => void;
 }) {
+  const { t } = useI18n();
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const pendingRef = useRef<QueueItem[]>([]);
   const runningRef = useRef(false);
@@ -131,7 +141,7 @@ export function DocsTab({
           content: item.content,
           source_lang: item.sourceLang,
         });
-        patchItem(item.id, { status: "done", stage: STAGES.length - 1, chunks: res.chunks });
+        patchItem(item.id, { status: "done", stage: STAGE_KEYS.length - 1, chunks: res.chunks });
       } catch (err) {
         patchItem(item.id, { status: "error", error: formatApiError(err) });
       } finally {
@@ -176,7 +186,7 @@ export function DocsTab({
     onError(null);
     enqueue([
       {
-        filename: "手动录入",
+        filename: t("kb.docs.manualFilename"),
         title: manualForm.title.trim(),
         content: manualForm.content,
         sourceLang: manualForm.source_lang,
@@ -204,7 +214,7 @@ export function DocsTab({
   const docColumns: DataTableColumn<KbDocView>[] = [
     {
       id: "title",
-      header: "标题",
+      header: t("kb.docs.col.title"),
       sortValue: (d) => d.title,
       cell: (d) => (
         <button type="button" className="font-medium hover:text-primary" onClick={() => setViewDoc(d)}>
@@ -214,7 +224,7 @@ export function DocsTab({
     },
     {
       id: "lang",
-      header: "语言",
+      header: t("kb.docs.col.lang"),
       cell: (d) => (
         <Badge variant="outline" className="font-mono uppercase">
           {d.source_lang}
@@ -223,13 +233,13 @@ export function DocsTab({
     },
     {
       id: "chunks",
-      header: "Chunks",
+      header: t("kb.docs.col.chunks"),
       sortValue: (d) => d.chunk_count,
       cell: (d) => <span className="tabular-nums text-muted-foreground">{d.chunk_count}</span>,
     },
     {
       id: "status",
-      header: "索引",
+      header: t("kb.docs.col.index"),
       cell: (d) => (
         <Badge variant={d.index_status === "failed" ? "destructive" : "success"}>
           {d.index_status ?? "ready"}
@@ -238,7 +248,7 @@ export function DocsTab({
     },
     {
       id: "created",
-      header: "创建时间",
+      header: t("kb.docs.col.created"),
       sortValue: (d) => d.created_at,
       cell: (d) => (
         <span className="text-xs tabular-nums text-muted-foreground">{formatTs(d.created_at)}</span>
@@ -253,7 +263,7 @@ export function DocsTab({
           accept=".md,.txt"
           extensions={["md", "txt"]}
           onFiles={(files) => void handleFiles(files)}
-          hint="支持 .md / .txt，多文件依次入库"
+          hint={t("kb.docs.dropzoneHint")}
           className="h-full min-h-[200px] py-8"
         />
 
@@ -261,48 +271,48 @@ export function DocsTab({
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-sm">
               <PenLine className="h-4 w-4 text-muted-foreground" />
-              手动录入
+              {t("kb.docs.manualEntry")}
             </CardTitle>
-            <CardDescription>粘贴标题与正文，加入导入队列</CardDescription>
+            <CardDescription>{t("kb.docs.manualEntryDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col">
             <form onSubmit={handleManualSubmit} className="flex flex-1 flex-col gap-3">
               <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
                 <div className="space-y-1.5">
-                  <Label>标题</Label>
+                  <Label>{t("kb.docs.title")}</Label>
                   <Input
                     required
                     value={manualForm.title}
                     onChange={(e) => setManualForm({ ...manualForm, title: e.target.value })}
-                    placeholder="如：取消订阅指南"
+                    placeholder={t("kb.docs.placeholder.title")}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>源语言</Label>
+                  <Label>{t("kb.docs.sourceLang")}</Label>
                   <Select
                     className="w-full"
                     value={manualForm.source_lang}
                     onChange={(e) => setManualForm({ ...manualForm, source_lang: e.target.value })}
                   >
                     <option value="en">EN</option>
-                    <option value="zh">中文</option>
+                    <option value="zh">{t("kb.docs.lang.zh")}</option>
                   </Select>
                 </div>
               </div>
               <div className="flex min-h-0 flex-1 flex-col space-y-1.5">
-                <Label>内容</Label>
+                <Label>{t("kb.docs.content")}</Label>
                 <Textarea
                   required
                   rows={5}
                   className="min-h-[100px] flex-1 resize-none"
                   value={manualForm.content}
                   onChange={(e) => setManualForm({ ...manualForm, content: e.target.value })}
-                  placeholder="粘贴文档内容…"
+                  placeholder={t("kb.docs.placeholder.content")}
                 />
               </div>
               <div className="flex justify-end">
                 <Button type="submit" size="sm">
-                  加入导入队列
+                  {t("kb.docs.enqueue")}
                 </Button>
               </div>
             </form>
@@ -314,14 +324,14 @@ export function DocsTab({
         <Card className="animate-fade-in">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-sm">导入队列</CardTitle>
+              <CardTitle className="text-sm">{t("kb.docs.importQueue")}</CardTitle>
               <div className="flex items-center gap-3">
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {finished}/{queue.length}
                 </span>
                 {!queueActive && (
                   <Button variant="ghost" size="sm" onClick={() => setQueue([])}>
-                    清空
+                    {t("kb.docs.clear")}
                   </Button>
                 )}
               </div>
@@ -346,17 +356,17 @@ export function DocsTab({
                   </div>
                   {item.status === "done" && (
                     <Badge variant="success" className="shrink-0 tabular-nums">
-                      {item.chunks} chunks
+                      {t("common.chunks", { count: String(item.chunks ?? 0) })}
                     </Badge>
                   )}
                   {item.status === "queued" && (
                     <Badge variant="muted" className="shrink-0">
-                      排队中
+                      {t("kb.docs.queued")}
                     </Badge>
                   )}
                   {item.status === "error" && (
                     <span className="flex shrink-0 items-center gap-1 text-xs text-red-500">
-                      <AlertCircle className="h-3.5 w-3.5" /> 失败
+                      <AlertCircle className="h-3.5 w-3.5" /> {t("kb.docs.failed")}
                     </span>
                   )}
                 </div>
@@ -373,8 +383,10 @@ export function DocsTab({
 
       <div className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <h3 className="text-sm font-medium">文档列表</h3>
-          <span className="text-xs text-muted-foreground">{docs.length} 篇 · 入库统一翻译为英语索引</span>
+          <h3 className="text-sm font-medium">{t("kb.docs.listTitle")}</h3>
+          <span className="text-xs text-muted-foreground">
+            {t("kb.docs.listSubtitle", { count: String(docs.length) })}
+          </span>
         </div>
         <DataTable
           columns={docColumns}
@@ -391,10 +403,10 @@ export function DocsTab({
                   disabled={deletingId === doc.doc_id}
                   onClick={() => void handleDelete(doc.doc_id)}
                 >
-                  确认
+                  {t("common.confirm")}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteId(null)}>
-                  取消
+                  {t("common.cancel")}
                 </Button>
               </div>
             ) : (
@@ -411,8 +423,8 @@ export function DocsTab({
           emptyState={
             <EmptyState
               icon={<FileText className="h-5 w-5" />}
-              title="暂无文档"
-              description="拖拽 .md / .txt 文件到左侧区域，或使用右侧手动录入"
+              title={t("kb.docs.empty.title")}
+              description={t("kb.docs.empty.description")}
             />
           }
         />

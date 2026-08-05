@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarChart3, Loader2, Play } from "lucide-react";
 import { useGroup } from "@/lib/group-context";
+import { useI18n } from "@/lib/i18n-provider";
 import {
   listEvalResults,
   listEvalSuiteSummaries,
@@ -26,11 +27,12 @@ import { Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 
 function PassRateBar({ rate }: { rate: number }) {
+  const { t } = useI18n();
   const pct = Math.round(rate * 100);
   return (
     <div className="mt-2">
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>通过率</span>
+        <span>{t("evals.passRate")}</span>
         <span className="tabular-nums">{pct}%</span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
@@ -43,54 +45,9 @@ function PassRateBar({ rate }: { rate: number }) {
   );
 }
 
-const resultColumns: DataTableColumn<EvalCaseResult>[] = [
-  {
-    id: "id",
-    header: "用例 ID",
-    sortValue: (r) => r.case.id,
-    cell: (r) => <span className="font-mono text-xs">{r.case.id}</span>,
-  },
-  {
-    id: "suite",
-    header: "套件",
-    sortValue: (r) => r.case.suite,
-    cell: (r) => <SuiteLabel suite={r.case.suite} />,
-  },
-  {
-    id: "query",
-    header: "Query",
-    sortValue: (r) => r.case.query ?? "",
-    cell: (r) => <span className="max-w-[200px] truncate block">{r.case.query}</span>,
-  },
-  {
-    id: "result",
-    header: "结果",
-    sortValue: (r) => (r.passed ? 1 : 0),
-    cell: (r) => (
-      <Badge variant={r.passed ? "success" : "destructive"}>
-        {r.passed ? "通过" : "失败"}
-      </Badge>
-    ),
-  },
-  {
-    id: "input_type",
-    header: "input_type",
-    cell: (r) =>
-      r.actual_input_type !== undefined && r.actual_input_type !== null ? (
-        <InputTypeBadge type={r.actual_input_type} />
-      ) : (
-        "—"
-      ),
-  },
-  {
-    id: "reason",
-    header: "原因",
-    cell: (r) => <span className="text-muted-foreground">{r.reason}</span>,
-  },
-];
-
 export function EvalsPageClient() {
   const { groupId, groupLabel } = useGroup();
+  const { t } = useI18n();
   const { toast } = useToast();
   const [summaries, setSummaries] = useState<EvalSuiteSummary[]>([]);
   const [results, setResults] = useState<EvalCaseResult[]>([]);
@@ -98,6 +55,55 @@ export function EvalsPageClient() {
   const [error, setError] = useState<string | null>(null);
   const [runSuite, setRunSuite] = useState<string>(SUITE_PRESETS[0]);
   const [running, setRunning] = useState(false);
+
+  const resultColumns: DataTableColumn<EvalCaseResult>[] = useMemo(
+    () => [
+      {
+        id: "id",
+        header: t("evals.col.caseId"),
+        sortValue: (r) => r.case.id,
+        cell: (r) => <span className="font-mono text-xs">{r.case.id}</span>,
+      },
+      {
+        id: "suite",
+        header: t("evals.col.suite"),
+        sortValue: (r) => r.case.suite,
+        cell: (r) => <SuiteLabel suite={r.case.suite} />,
+      },
+      {
+        id: "query",
+        header: t("evals.col.query"),
+        sortValue: (r) => r.case.query ?? "",
+        cell: (r) => <span className="max-w-[200px] truncate block">{r.case.query}</span>,
+      },
+      {
+        id: "result",
+        header: t("evals.col.result"),
+        sortValue: (r) => (r.passed ? 1 : 0),
+        cell: (r) => (
+          <Badge variant={r.passed ? "success" : "destructive"}>
+            {r.passed ? t("evals.result.pass") : t("evals.result.fail")}
+          </Badge>
+        ),
+      },
+      {
+        id: "input_type",
+        header: t("evals.col.inputType"),
+        cell: (r) =>
+          r.actual_input_type !== undefined && r.actual_input_type !== null ? (
+            <InputTypeBadge type={r.actual_input_type} />
+          ) : (
+            "—"
+          ),
+      },
+      {
+        id: "reason",
+        header: t("evals.col.reason"),
+        cell: (r) => <span className="text-muted-foreground">{r.reason}</span>,
+      },
+    ],
+    [t],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -124,13 +130,13 @@ export function EvalsPageClient() {
     setRunning(true);
     try {
       const { run_id } = await startEvalRun(groupId, runSuite);
-      toast(`已启动评测：${runSuite}`, "default");
+      toast(t("evals.toast.started", { suite: runSuite }), "default");
       for (let i = 0; i < 30; i++) {
         await new Promise((r) => setTimeout(r, 1000));
         const run = await getEvalRun(run_id);
         if (run.status === "done" || run.status === "error") {
-          if (run.status === "error") toast(run.error ?? "评测失败", "error");
-          else toast("评测完成", "success");
+          if (run.status === "error") toast(run.error ?? t("evals.toast.failed"), "error");
+          else toast(t("evals.toast.done"), "success");
           await load();
           break;
         }
@@ -145,8 +151,8 @@ export function EvalsPageClient() {
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader
-        title="评测看板"
-        description={`${groupId} · ${groupLabel} — 套件数据按业务线隔离展示，禁止跨线合并`}
+        title={t("evals.title")}
+        description={t("evals.description", { groupId, groupLabel })}
         actions={
           <div className="flex items-center gap-2">
             <Select
@@ -162,7 +168,7 @@ export function EvalsPageClient() {
             </Select>
             <Button size="sm" onClick={() => void handleRun()} disabled={running}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-              运行套件
+              {t("evals.runSuite")}
             </Button>
           </div>
         }
@@ -180,8 +186,8 @@ export function EvalsPageClient() {
           {summaries.length === 0 ? (
             <EmptyState
               icon={<BarChart3 className="h-5 w-5" />}
-              title="暂无评测数据"
-              description="运行评测套件后，通过率与用例明细将在此展示"
+              title={t("evals.empty.title")}
+              description={t("evals.empty.description")}
             />
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -196,12 +202,14 @@ export function EvalsPageClient() {
                   <CardContent>
                     <div className="flex gap-4 text-xs">
                       <span className="text-emerald-600 dark:text-emerald-400 tabular-nums">
-                        通过 {s.passed}
+                        {t("evals.passed", { count: String(s.passed) })}
                       </span>
                       <span className="text-red-600 dark:text-red-400 tabular-nums">
-                        失败 {s.failed}
+                        {t("evals.failed", { count: String(s.failed) })}
                       </span>
-                      <span className="text-muted-foreground tabular-nums">共 {s.total}</span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {t("evals.total", { count: String(s.total) })}
+                      </span>
                     </div>
                     <PassRateBar rate={s.pass_rate} />
                   </CardContent>
@@ -212,9 +220,12 @@ export function EvalsPageClient() {
 
           <div className="space-y-3">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-sm font-medium">用例明细</h2>
+              <h2 className="text-sm font-medium">{t("evals.caseDetails")}</h2>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {results.length} 条 · 最近运行 {results[0] ? formatTs(results[0].ran_at) : "—"}
+                {t("evals.caseDetailsSubtitle", {
+                  count: String(results.length),
+                  time: results[0] ? formatTs(results[0].ran_at) : "—",
+                })}
               </span>
             </div>
             <DataTable
@@ -224,8 +235,8 @@ export function EvalsPageClient() {
               emptyState={
                 <EmptyState
                   icon={<BarChart3 className="h-5 w-5" />}
-                  title="暂无用例结果"
-                  description="在知识库测试集构建用例并运行评测后查看"
+                  title={t("evals.resultsEmpty.title")}
+                  description={t("evals.resultsEmpty.description")}
                 />
               }
             />
