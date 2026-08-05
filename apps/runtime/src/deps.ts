@@ -15,7 +15,6 @@ import { createCsAgent } from "@themis/agent";
 import { createGroupConfigResolver, createInMemoryGroupConfigResolver, type MutableGroupConfigResolver } from "@themis/core";
 import { createGuard } from "@themis/guard";
 import { createIntercept } from "@themis/intercept";
-import { createIntentRouter } from "@themis/intent-router";
 import { createInMemoryMemory, createMongoMemory } from "@themis/memory";
 import { createKbPipeline, createRag, createRagStorage, type RagStorage } from "@themis/rag";
 import { createMemoryStore, createMockCsModelClient } from "@themis/mocks";
@@ -75,6 +74,13 @@ export async function buildRealDeps(
   config: ThemisConfig,
   opts: RuntimeOptions = {},
 ): Promise<ThemisRuntime> {
+  if (config.trace.langfuse_dual_write) {
+    throw new Error(
+      "config.trace.langfuse_dual_write=true but Langfuse dual-write sink is not implemented yet " +
+        "(createLangfuseSink is a no-op placeholder). Set langfuse_dual_write: false or wait for phase-2.",
+    );
+  }
+
   const llm = createLlmClient(config.llm);
   const embed = createEmbedClient(config.embedding);
   const llmAssist = config.llm.provider === "mock" ? undefined : llm;
@@ -153,7 +159,6 @@ export async function buildRealDeps(
     tracer,
     intercept: createIntercept({ groupConfig, llm: llmAssist }),
     translator,
-    intentRouter: createIntentRouter({ templates: store.templates, llm: llmAssist, config }),
     rag,
     llm,
     guard,

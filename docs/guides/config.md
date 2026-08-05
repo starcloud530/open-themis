@@ -76,7 +76,7 @@ Infrastructure and shared defaults. Group files override matching keys via `deep
 | Key | Description |
 |-----|-------------|
 | `enabled` | Record traces |
-| `langfuse_dual_write` | Optional Langfuse dual-write |
+| `langfuse_dual_write` | **Placeholder (phase-2).** When `true`, runtime bootstrap throws — `createLangfuseSink` is a no-op stub. Keep `false` until Langfuse ingestion ships. |
 
 ## Group policy (`assets/{groupId}/config.yaml`)
 

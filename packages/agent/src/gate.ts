@@ -10,6 +10,7 @@ export async function evaluateHardGate(input: {
   state: GateState;
   gate: GroupConfig["agent"]["gate"];
   guard: Guard | null;
+  languageCode?: string;
 }): Promise<GateVerdict & { finalReply?: string }> {
   const { state } = input;
 
@@ -42,6 +43,7 @@ export async function evaluateHardGate(input: {
       draft: state.reply,
       query: input.query,
       hits: [],
+      ...(input.languageCode ? { language_code: input.languageCode } : {}),
     });
     if (verdict.verdict === "block") {
       return {

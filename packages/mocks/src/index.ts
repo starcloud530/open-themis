@@ -419,7 +419,6 @@ export function buildMockDeps(config: ThemisConfig = defaultConfig): ThemisDeps 
     tracer: mockTracer,
     intercept: mockIntercept,
     translator: mockTranslator,
-    intentRouter: createMockIntentRouter(),
     rag: mockRag,
     llm: mockLlm,
     guard: mockGuard,

@@ -157,6 +157,8 @@ export interface Guard {
     draft: string;
     query: string;
     hits: RecallHit[];
+    /** Client reply language; used for commitment rewrites when present. */
+    language_code?: string;
   }): Promise<GuardResult>;
 }
 
@@ -269,8 +271,6 @@ export interface ThemisDeps {
   tracer: Tracer;
   intercept: Intercept;
   translator: Translator;
-  /** Exact template routing (direct query entry outside the agent, e.g. admin API; the main path retrieves templates via harness tools) */
-  intentRouter: IntentRouter;
   rag: Rag;
   llm: LlmClient;
   guard: Guard;

@@ -36,7 +36,9 @@ function searchTemplatesTool(deps: HarnessDeps): MetisTool {
       "Returns the top matching template families with their example questions and approved answers. " +
       "Use the returned family id as evidence when submitting a reply based on a template.",
     schema: z.object({
-      query: z.string().describe("The user's question, in English"),
+      query: z
+        .string()
+        .describe("Search query: prefer English if the translator ran; otherwise pass user text as-is"),
     }),
     execute: async ({ query }) => {
       deps.collector.countToolCall("search_templates");
@@ -71,7 +73,9 @@ function searchKbTool(deps: HarnessDeps): MetisTool {
       "Returns evidence chunks with ids. Use the returned chunk id as evidence when submitting " +
       "a reply grounded in KB content.",
     schema: z.object({
-      query: z.string().describe("Search query, in English"),
+      query: z
+        .string()
+        .describe("Search query: prefer English if the translator ran; otherwise pass user text as-is"),
     }),
     execute: async ({ query }) => {
       deps.collector.countToolCall("search_kb");

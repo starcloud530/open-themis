@@ -31,6 +31,42 @@ describe("@themis/guard", () => {
     const guard = createGuard({ groupConfig: groupConfigWithBlacklist() });
     await expect(guard.review({ ...input, draft: "We will refund your order." })).resolves.toMatchObject({
       verdict: "rewrite",
+      reply: expect.stringContaining("human agent"),
+    });
+    await expect(guard.review({ ...input, draft: "我们保证处理您的订单。" })).resolves.toMatchObject({
+      verdict: "rewrite",
+      reply: expect.stringContaining("人工客服"),
+    });
+  });
+
+  it("LLM rewrite 使用与草稿一致的语言", async () => {
+    const llm = {
+      structured: vi.fn().mockResolvedValue({ data: { verdict: "rewrite", reasons: ["unsafe promise"] } }),
+    } as unknown as LlmClient;
+    const guard = createGuard({ groupConfig: groupConfigWithBlacklist(), llm });
+
+    await expect(
+      guard.review({ ...input, draft: "Your refund should be credited within 24 hours." }),
+    ).resolves.toMatchObject({
+      verdict: "rewrite",
+      reply: expect.stringContaining("human agent"),
+    });
+    await expect(guard.review({ ...input, draft: "预计您的退款会在24小时内到账。" })).resolves.toMatchObject({
+      verdict: "rewrite",
+      reply: expect.stringContaining("人工客服"),
+    });
+  });
+
+  it("language_code 优先于草稿脚本检测", async () => {
+    const guard = createGuard({ groupConfig: groupConfigWithBlacklist() });
+    await expect(
+      guard.review({
+        ...input,
+        draft: "We will refund your order.",
+        language_code: "zh-CN",
+      }),
+    ).resolves.toMatchObject({
+      verdict: "rewrite",
       reply: expect.stringContaining("人工客服"),
     });
   });

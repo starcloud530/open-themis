@@ -172,6 +172,7 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
           state: collector.state,
           gate: agentCfg.gate,
           guard: group.components.guard ? opts.guard : null,
+          languageCode: input.languageCode,
         });
         runSpan?.end(
           {

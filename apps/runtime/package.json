@@ -12,7 +12,6 @@
     "@themis/contracts": "workspace:*",
     "@themis/core": "workspace:*",
     "@themis/guard": "workspace:*",
-    "@themis/intent-router": "workspace:*",
     "@themis/intercept": "workspace:*",
     "@themis/memory": "workspace:*",
     "@themis/mocks": "workspace:*",

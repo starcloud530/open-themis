@@ -1,6 +1,7 @@
 {
   "name": "@themis/intent-router",
   "version": "0.1.0",
+  "description": "Deprecated: template intent routing is no longer wired into ThemisDeps; main path uses harness search_templates.",
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts" },

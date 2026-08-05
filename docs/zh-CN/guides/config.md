@@ -76,7 +76,7 @@ cp config.example.yaml config.local.yaml
 | 键 | 说明 |
 |----|------|
 | `enabled` | 是否记录 trace |
-| `langfuse_dual_write` | 可选 Langfuse 双写 |
+| `langfuse_dual_write` | **占位（二期）。** 设为 `true` 时 runtime 启动会抛错 — `createLangfuseSink` 仍为 no-op 占位。二期实现前请保持 `false`。 |
 
 ## 组策略（`assets/{groupId}/config.yaml`）
 

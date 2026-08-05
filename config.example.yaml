@@ -44,4 +44,5 @@ guard:
 
 trace:
   enabled: true
+  # Placeholder (phase-2): enabling langfuse_dual_write fails at runtime bootstrap until real ingestion ships.
   langfuse_dual_write: false

@@ -111,9 +111,9 @@ async function writeGraph(
   const linkDocChunk = await conn.prepare(
     `MATCH (d:Doc {id: $docId, group_id: $groupId}), (c:Chunk {id: $chunkId, group_id: $groupId}) CREATE (d)-[:HAS_CHUNK]->(c);`,
   );
-  const mergeKeyword = await conn.prepare(`MERGE (k:Keyword {id: $keywordId}) ON CREATE SET k.group_id = $groupId;`);
+  const mergeKeyword = await conn.prepare(`MERGE (k:Keyword {id: $keywordId, group_id: $groupId});`);
   const linkChunkKeyword = await conn.prepare(
-    `MATCH (c:Chunk {id: $chunkId, group_id: $groupId}), (k:Keyword {id: $keywordId}) CREATE (c)-[:HAS_KEYWORD]->(k);`,
+    `MATCH (c:Chunk {id: $chunkId, group_id: $groupId}), (k:Keyword {id: $keywordId, group_id: $groupId}) CREATE (c)-[:HAS_KEYWORD]->(k);`,
   );
 
   for (let i = 0; i < chunkIds.length; i++) {
