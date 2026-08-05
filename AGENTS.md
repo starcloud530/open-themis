@@ -82,3 +82,47 @@ Inspect / change:
 gh api repos/starcloud530/open-themis/branches/main/protection
 # UI: Settings → Branches → Branch protection rules → main
 ```
+
+## Issues & PRs — update / close norms (maintainer + agent)
+
+Use `gh` against `starcloud530/open-themis`. Prefer **comment → then close/merge**; never silent-close. Keep threads actionable and linked.
+
+### Issues
+
+| Action | When | How |
+|--------|------|-----|
+| Triage | New or revived issue | Label (`bug` / `enhancement` / `question` / `docs` / `dependencies`); one-line ack if it will wait |
+| Update | Work started or blocked | Comment status + next step; link the PR with `Fixes #N` / `Refs #N` |
+| Close as **completed** | Fixed on `main` | Prefer auto-close via merge commit/`Fixes #N`. Else `gh issue close N --comment "…"` citing the merge commit or PR |
+| Close as **not planned** | Dup / OOS / won't fix / obsolete | `gh issue close N --reason "not planned" --comment "…"` with why + pointer (dup issue, docs, discussion) |
+| Reopen | Close was wrong or regresses | `gh issue reopen N` + comment explaining |
+
+**Do not** close an issue solely because a PR exists — wait until the fix is on `main` (or explicitly defer with “not planned”).  
+**Do not** leave “fixed” issues open after merge; close within the same maintainer turn.
+
+### Pull requests
+
+| Action | When | How |
+|--------|------|-----|
+| Update | Author needs change / CI red | Review comment or `gh pr comment`; request re-run after push; do not merge red `gate` |
+| Merge | `gate` green, branch current, scope OK | Prefer **squash merge**; title = final commit subject. `gh pr merge N --squash --delete-branch` |
+| Close without merge | Abandoned / wrong approach / superseded | `gh pr close N --comment "…"` (why + alternative PR or issue). Delete head branch if in-repo |
+| Dependabot | Version bump PRs | Merge only if `gate` green and change is low-risk; otherwise close with comment (“blocked on CI”, “major — defer”, conflict with pin). Do not rubber-stamp majors that break typecheck/tests |
+| Draft / WIP | Not ready | Leave open; do not merge; optional `draft` conversion |
+
+**Merge checklist (agent):** scope matches title · no secrets/`assets/` · docs touched if user-visible · `gate` green · linked issues use `Fixes #N` when this PR fully resolves them.
+
+### Cadence & hygiene
+
+1. After merging a PR: confirm linked issues closed; if not, close them with a cite.
+2. Stale: if no author activity **> 30 days** and no maintainer commitment, comment once, then close as not planned (issue) or close PR — unless labeled `keep-open`.
+3. Security / vulnerability reports: follow [SECURITY.md](./SECURITY.md); do not discuss exploit detail in public issues before a fix lands.
+4. Admin direct-push to `main` (bypass): still open/close related issues in the same turn; prefer PR path for anything non-trivial.
+
+```bash
+gh issue list -R starcloud530/open-themis
+gh pr list -R starcloud530/open-themis
+gh pr checks N -R starcloud530/open-themis
+gh pr merge N -R starcloud530/open-themis --squash --delete-branch
+gh issue close N -R starcloud530/open-themis --comment "Fixed in #<pr>."
+```

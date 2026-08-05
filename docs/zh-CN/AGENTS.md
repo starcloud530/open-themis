@@ -64,3 +64,32 @@ pnpm eval:p0 --deps mock --allow-known-failures
 ## 分支保护（`main`）
 
 已启用 classic branch protection：**禁止强推 / 删除**；合并须 PR 且 CI 检查 **`gate`** 通过（`strict`）；审批人数 0；`enforce_admins` 关闭以便维护者紧急直推。日常流程：功能分支 → PR → `gate` 绿 → 合并。详见英文 [AGENTS.md](../../AGENTS.md)。
+
+## Issue / PR — 更新与关闭规范（维护者 + Agent）
+
+对 `starcloud530/open-themis` 用 `gh` 操作。原则：**先评论，再关闭/合并**；禁止无说明关闭。
+
+### Issue
+
+- **分诊**：打标签（`bug` / `enhancement` / `question` / `docs` / `dependencies`）；若暂缓则一句话确认。
+- **更新**：开工或受阻时评论状态 + 下一步；用 `Fixes #N` / `Refs #N` 挂 PR。
+- **完成关闭**：优先靠合并自动关；否则 `gh issue close N --comment` 并写明 PR/commit。
+- **不计划关闭**：重复 / 超出范围 / 不做 / 过时 → `--reason "not planned"` + 原因与替代链接。
+- **勿**仅因有 PR 就关 Issue；等修复进 `main`（或明确 not planned）。合并后同一轮维护内关掉已修复 Issue。
+
+### PR
+
+- **`gate` 红不合并**；需要改动时评论说明。
+- **合并**：检查通过且基于最新 `main` → 优先 **squash** + 删分支；标题即最终提交说明。
+- **不合并关闭**：废弃 / 方案错误 / 已被替代 → 评论原因后 `gh pr close`。
+- **Dependabot**：仅 `gate` 绿且低风险时合并；major / 破 CI 的说明后关闭，勿无脑点合并。
+- **合并自检**：范围与标题一致 · 无密钥/`assets/` · 用户可见变更已改文档 · 完整修复用 `Fixes #N`。
+
+### 节奏
+
+1. 合并后确认关联 Issue 已关，未关则补关并引用。
+2. **> 30 天**无作者活动且无维护承诺：评论一次后按 not planned / 关 PR（有 `keep-open` 除外）。
+3. 安全报告走 [SECURITY.md](../../SECURITY.md)，修复前勿在公开区展开利用细节。
+4. 即便 admin 直推 `main`，同一轮也要处理相关 Issue；非琐碎改动仍优先走 PR。
+
+完整表格与命令见英文 [AGENTS.md](../../AGENTS.md)。
