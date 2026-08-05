@@ -10,6 +10,7 @@
 
 *Agent-based CS with hard gates, evidence discipline, and P0 eval suites in CI.*
 
+[![Docs](https://img.shields.io/badge/Docs-starcloud530.github.io-0A7EA4?logo=readthedocs&logoColor=white)](https://starcloud530.github.io/open-themis/)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/Node-%3E%3D22-green.svg)](https://nodejs.org)
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-lightgrey)](./.github/workflows/ci.yml)
