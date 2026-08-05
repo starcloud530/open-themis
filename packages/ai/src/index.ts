@@ -199,20 +199,31 @@ export function createLlmClient(
 }
 
 import { detectLanguage, isLikelyEnglish } from "./lid.js";
+import { maskForTranslation, unmaskAfterTranslation } from "./translate-mask.js";
 
 export { detectLanguage, isLikelyEnglish, resolveLanguage } from "./lid.js";
 export type { LanguageDecision } from "./lid.js";
+export { maskForTranslation, unmaskAfterTranslation } from "./translate-mask.js";
+export type { MaskEntry, MaskResult } from "./translate-mask.js";
 
-export function createTranslator(llm: LlmClient): Translator {
+export interface TranslatorOptions {
+  /** Product/glossary terms to keep verbatim through translation. */
+  glossary?: string[];
+}
+
+export function createTranslator(llm: LlmClient, options: TranslatorOptions = {}): Translator {
+  const glossary = options.glossary ?? [];
+
   async function translate(text: string, targetLang: string): Promise<{ text: string }> {
+    const { masked, entries } = maskForTranslation(text, glossary);
     const result = await llm.chat({
       messages: [
         { role: "system", content: `Translate the user text into ${targetLang}. Return only the translation.` },
-        { role: "user", content: text },
+        { role: "user", content: masked },
       ],
       temperature: 0,
     });
-    return { text: result.text };
+    return { text: unmaskAfterTranslation(result.text, entries) };
   }
 
   return {

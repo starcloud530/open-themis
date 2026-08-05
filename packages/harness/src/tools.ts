@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { tool, type MetisTool } from "@themis/metis-core";
-import { dispositionSchema, evidenceSchema, type Rag, type TemplateStore } from "@themis/contracts";
+import { dispositionSchema, evidenceSchema, type EmbedClient, type Evidence, type Rag, type TemplateStore } from "@themis/contracts";
+import { tokenOverlapCoverage } from "@themis/text";
 import type { Collector } from "./collector.js";
 import { ok, rejected } from "./toolfail.js";
 import { searchTemplateFamilies } from "./template-search.js";
@@ -12,6 +13,8 @@ export interface HarnessDeps {
   rag: Rag;
   collector: Collector;
   gate: { require_evidence: boolean };
+  /** 可选：话术库语义检索；缺省时仅用 token 重叠 */
+  embedClient?: EmbedClient;
 }
 
 /** quote 原文比对前归一化：大小写与连续空白不算改动，其余必须逐字一致 */
@@ -22,17 +25,32 @@ function normalizeForQuote(text: string): string {
 /** 过短的摘录（如单个词）没有锚定意义，不算有效 quote */
 const MIN_QUOTE_LENGTH = 8;
 
+/** auto_send 时 reply 须与至少一条 template quote 有足够 token 重合，防「无关摘录 + 跑偏回复」 */
+const AUTO_SEND_QUOTE_COVERAGE_THRESHOLD = 0.25;
+
 function quoteBackedBy(quote: string, backings: string[]): boolean {
   const q = normalizeForQuote(quote);
   if (q.length < MIN_QUOTE_LENGTH) return false;
   return backings.some((b) => normalizeForQuote(b).includes(q));
 }
 
+/** 供 auto_send 路径：回复与话术 quote 的 token 重合度须达阈值 */
+export function replyAlignsWithQuotesForAutoSend(reply: string, evidence: Evidence[]): boolean {
+  const templateQuotes = evidence
+    .filter((e) => e.kind === "template" && e.quote !== undefined)
+    .map((e) => e.quote!);
+  if (templateQuotes.length === 0) return false;
+  return templateQuotes.some(
+    (quote) => tokenOverlapCoverage(reply, quote) >= AUTO_SEND_QUOTE_COVERAGE_THRESHOLD,
+  );
+}
+
 function searchTemplatesTool(deps: HarnessDeps): MetisTool {
   return tool({
     name: "search_templates",
     description:
-      "Search the canned-reply (QA template) library of this business line. " +
+      "Search the canned-reply (QA template) library of this business line (exact/normalized match first, " +
+      "then semantic similarity when embedding is configured, otherwise keyword token overlap). " +
       "Returns the top matching template families with their example questions and approved answers. " +
       "Use the returned family id as evidence when submitting a reply based on a template.",
     schema: z.object({
@@ -43,7 +61,9 @@ function searchTemplatesTool(deps: HarnessDeps): MetisTool {
     execute: async ({ query }) => {
       deps.collector.countToolCall("search_templates");
       const templates = await deps.templates.byGroup(deps.groupId);
-      const hits = searchTemplateFamilies(templates, query, 3);
+      const hits = await searchTemplateFamilies(templates, query, 3, {
+        embedClient: deps.embedClient,
+      });
 
       for (const h of hits) {
         const t = templates.find((x) => x.family === h.family);
@@ -174,7 +194,14 @@ function submitReplyTool(deps: HarnessDeps): MetisTool {
             "evidence's content returned in this conversation. Fix the quote or omit it.",
         );
       }
-      deps.collector.submit(reply, evidence, disposition);
+      let effectiveDisposition = disposition;
+      if (
+        disposition === "auto_send" &&
+        !replyAlignsWithQuotesForAutoSend(reply, evidence)
+      ) {
+        effectiveDisposition = "needs_human_review";
+      }
+      deps.collector.submit(reply, evidence, effectiveDisposition);
       return ok({ submitted: true });
     },
   });

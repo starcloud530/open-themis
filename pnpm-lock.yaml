@@ -279,6 +279,9 @@ importers:
       '@themis/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@themis/text':
+        specifier: workspace:*
+        version: link:../text
       zod:
         specifier: ^3.24.0
         version: 3.25.76
@@ -316,6 +319,9 @@ importers:
       '@themis/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@themis/text':
+        specifier: workspace:*
+        version: link:../text
       zod:
         specifier: ^3.24.0
         version: 3.25.76

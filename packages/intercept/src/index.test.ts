@@ -77,4 +77,20 @@ describe("@themis/intercept", () => {
     await expect(intercept.check({ groupId: "g", message: "normal message" })).resolves.toEqual({ action: "pass" });
     await expect(intercept.check({ groupId: "g", message: "律师函" })).resolves.toMatchObject({ action: "to_human" });
   });
+
+  it("词边界匹配：子串误报不 block，整词仍 block", async () => {
+    const groupConfig = createInMemoryGroupConfigResolver();
+    groupConfig.upsert("g", {
+      ...defaultGroupConfig,
+      intercept: { ...defaultGroupConfig.intercept, blacklist: ["spam"] },
+    });
+    const intercept = createIntercept({ groupConfig });
+    await expect(intercept.check({ groupId: "g", message: "I read the newspaper" })).resolves.toEqual({
+      action: "pass",
+    });
+    await expect(intercept.check({ groupId: "g", message: "this is spam" })).resolves.toMatchObject({
+      action: "block",
+      reason: "blacklist:spam",
+    });
+  });
 });

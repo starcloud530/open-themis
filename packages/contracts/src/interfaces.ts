@@ -281,4 +281,6 @@ export interface ThemisDeps {
   memory: Memory;
   /** Per-group effective config resolver (deepMerge of global + assets/{groupId}/config.yaml) */
   groupConfig: GroupConfigResolver;
+  /** Optional embed client for template semantic search (HTTP + harness) */
+  embedClient?: EmbedClient;
 }

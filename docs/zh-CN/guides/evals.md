@@ -42,6 +42,21 @@ mock 话术库仅覆盖少量话术族，命中类套件可能因「能力缺口
 
 安全类套件（`must_abstain*`、`cross_kb_isolation`）**永不豁免**。
 
+## Preview 质量单元黄金用例（补充 P0）
+
+除 `evals/` 套件外，CI 单测锁定 preview 评审指出的尖角：
+
+| 主题 | 位置 |
+|------|------|
+| 拉丁 LID（fr/es/de/pt 不误当英文直通） | `packages/ai/src/lid.test.ts` |
+| 跨组 Keyword 图隔离 | `packages/rag/src/recallers/graph.test.ts` |
+| Guard 改写语言（en/zh） | `packages/guard/src/index.test.ts` |
+| 话术 paraphrase + embed 排序 | `packages/harness/src/template-search.test.ts` |
+| CJK 分词 / 关键词 | `packages/text`、`packages/rag/src/keywords.test.ts` |
+| auto_send 引用↔回复覆盖 | `packages/harness/src/tools.test.ts` |
+
+适合 `0.1.0` 技术预览的质量门；基线稳定后再扩进 `evals/` 套件。
+
 ## 报告阅读
 
 - 按 `group_id` 分线，禁止合并准确率

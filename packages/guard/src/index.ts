@@ -1,4 +1,5 @@
 import type { GroupConfigResolver, Guard, LlmClient } from "@themis/contracts";
+import { termMatches } from "@themis/text";
 import { z } from "zod";
 import { builtinForbiddenTerms, commitmentPatterns } from "./forbidden.js";
 
@@ -33,8 +34,7 @@ function safeCommitmentRewrite(draft: string, languageCode?: string): string {
 }
 
 function findTerms(text: string, terms: string[]): string[] {
-  const lower = text.toLocaleLowerCase();
-  return terms.filter((term) => lower.includes(term.toLocaleLowerCase()));
+  return terms.filter((term) => termMatches(text, term));
 }
 
 function commitmentReasons(text: string): string[] {

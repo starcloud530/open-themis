@@ -1,6 +1,7 @@
 import type {
   CsAgent,
   CsAgentResult,
+  EmbedClient,
   GateState,
   GroupConfigResolver,
   Guard,
@@ -32,13 +33,18 @@ export interface CsAgentOptions {
   guard: Guard | null;
   /** 注入模型客户端（评测脚本化 mock）；缺省按 llm 配置创建 OpenAI 兼容客户端 */
   modelClient?: ModelClient;
+  /** 可选：话术库语义检索 */
+  embedClient?: EmbedClient;
 }
 
+// Tool call order is model-chosen; the hard evidence gate is the safety lever.
 const BASE_SYSTEM_PROMPT = `You are a customer service agent. Handle the user's message end-to-end.
 
 Rules:
-- ALWAYS call search_templates first, before deciding anything. The library contains canned replies
-  even for image-only, empty, or seemingly meaningless messages — never escalate without searching.
+- Prefer the template library when the question looks FAQ-like or policy-related — it contains canned
+  replies even for image-only, empty, or seemingly meaningless messages.
+- search_kb is appropriate when the question is clearly knowledge-base oriented; cite what you retrieve.
+- Do not escalate without searching for usable evidence (templates and/or KB as appropriate).
 - Ground every answer in evidence: cite template families and/or KB chunks you actually retrieved.
 - You may rephrase approved template answers naturally, but NEVER invent facts, prices, links, or policies beyond the evidence.
 - If both template and KB searches turn up nothing usable, call escalate_to_human. Never guess.
@@ -93,6 +99,7 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
         rag: opts.rag,
         collector,
         gate: { require_evidence: agentCfg.gate.require_evidence },
+        embedClient: opts.embedClient,
       });
 
       const systemPrompt = agentCfg.system_prompt_suffix

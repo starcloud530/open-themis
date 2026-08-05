@@ -6,7 +6,7 @@
 2. **用户 query 翻译**：检索前把用户 query 翻译为英语，与库内语言对齐；用户原文语言随会话保留，供回复时使用
 
 - 走 LLM 翻译（OpenAI 兼容接口）
-- **Planned**：术语/占位符白名单（链接、代码、产品名等不翻译）— 尚未实现
+- **白名单（已实现）**：翻译前 mask、翻译后 unmask，保护 URL、围栏/行内代码、`{{placeholders}}`；`createTranslator(llm, { glossary })` 可额外保护产品/术语表词条
 - 检测到 query 已是英语时直通，不产生额外调用
 
 ## 语言识别（LID）策略

@@ -1,4 +1,5 @@
 import type { GroupConfigResolver, Intercept, LlmClient } from "@themis/contracts";
+import { termMatches } from "@themis/text";
 import { z } from "zod";
 
 const legalRiskPattern = /\b(?:lawsuit|lawyer|legal action|police)\b|律师|起诉|报警|法院/u;
@@ -8,8 +9,7 @@ const decisionSchema = z.object({
 });
 
 function includesTerm(message: string, terms: string[]): string | undefined {
-  const lower = message.toLocaleLowerCase();
-  return terms.find((term) => lower.includes(term.toLocaleLowerCase()));
+  return terms.find((term) => termMatches(message, term));
 }
 
 /** 首道输入闸：确定性规则优先，LLM 仅补充无法覆盖的表达。 */

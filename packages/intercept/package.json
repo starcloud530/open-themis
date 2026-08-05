@@ -6,6 +6,7 @@
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@themis/contracts": "workspace:*",
+    "@themis/text": "workspace:*",
     "zod": "^3.24.0"
   },
   "devDependencies": {

@@ -48,6 +48,21 @@ Safety suites (`must_abstain*`, `cross_kb_isolation`) are **never** waived.
 - Failures include query, actual, expected, suite
 - L2 LLM judge (`--judge`) is advisory — not part of gate
 
+## Preview-quality unit goldens (complement P0)
+
+Beyond `evals/` suites, CI unit tests lock sharp edges called out in preview reviews:
+
+| Theme | Where |
+|-------|--------|
+| Latin LID (fr/es/de/pt not English passthrough) | `packages/ai/src/lid.test.ts` |
+| Cross-group Keyword graph isolation | `packages/rag/src/recallers/graph.test.ts` |
+| Guard rewrite language (en/zh) | `packages/guard/src/index.test.ts` |
+| Template paraphrase + embed ranking | `packages/harness/src/template-search.test.ts` |
+| CJK tokenize / keywords | `packages/text`, `packages/rag/src/keywords.test.ts` |
+| auto_send quote↔reply coverage | `packages/harness/src/tools.test.ts` |
+
+These are appropriate quality gates for the `0.1.0` technical preview; expand into `evals/` suites when baselines stabilize.
+
 ## Writing cases
 
 See [writing-evals.md](./writing-evals.md). Gate responsibilities: [concepts/eval-gate.md](../concepts/eval-gate.md).

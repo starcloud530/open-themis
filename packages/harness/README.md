@@ -6,7 +6,7 @@
 
 - `collectTools` / `knownToolPackages` — 按组配置注册 `search_templates`、`search_kb`、`escalate_to_human`、`submit_reply` 等
 - `createCollector` — 记录本轮工具返回，供 `evaluateHardGate` 对照
-- `searchTemplateFamilies` — 话术库检索实现
+- `searchTemplateFamilies` — 话术库检索（全等优先 + 可选 embedding 余弦 + token 回退）
 - `ok` / `rejected` / `fail` — 工具结果判别联合，统一错误形态
 
 ## 原则

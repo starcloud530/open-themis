@@ -152,6 +152,7 @@ export async function buildRealDeps(
     rag,
     guard,
     modelClient: config.llm.provider === "mock" ? createMockCsModelClient() : undefined,
+    embedClient: embed,
   });
 
   const deps: ThemisDeps = {
@@ -166,6 +167,7 @@ export async function buildRealDeps(
     csAgent,
     memory,
     groupConfig,
+    embedClient: embed,
   };
 
   return {

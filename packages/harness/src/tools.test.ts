@@ -156,6 +156,49 @@ describe("harness tools", () => {
     expect(deps.collector.state.evidence[0]?.quote).toBeDefined();
   });
 
+  it("auto_send：无关 quote + 跑偏回复降级为 needs_human_review", async () => {
+    const deps = buildDeps();
+    await findTool(deps, "search_templates").execute({ query: "cancel subscription" }, toolCtx);
+    const res = (await findTool(deps, "submit_reply").execute(
+      {
+        reply: "We cannot refund this purchase.",
+        evidence: [
+          {
+            kind: "template",
+            id: "cancel_subscription",
+            quote: "Open Settings → Subscriptions",
+          },
+        ],
+        disposition: "auto_send",
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(res.status).toBe("OK");
+    expect(deps.collector.state.submitted).toBe(true);
+    expect(deps.collector.state.disposition).toBe("needs_human_review");
+  });
+
+  it("auto_send：忠实 paraphrase + 对应 quote 保留 auto_send", async () => {
+    const deps = buildDeps();
+    await findTool(deps, "search_templates").execute({ query: "cancel subscription" }, toolCtx);
+    const res = (await findTool(deps, "submit_reply").execute(
+      {
+        reply: "Please open Settings and go to Subscriptions to cancel.",
+        evidence: [
+          {
+            kind: "template",
+            id: "cancel_subscription",
+            quote: "Open Settings → Subscriptions (fixture).",
+          },
+        ],
+        disposition: "auto_send",
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(res.status).toBe("OK");
+    expect(deps.collector.state.disposition).toBe("auto_send");
+  });
+
   it("escalate_to_human 写入 GateState", async () => {
     const deps = buildDeps();
     const res = (await findTool(deps, "escalate_to_human").execute(

@@ -90,4 +90,15 @@ describe("@themis/guard", () => {
     });
     await expect(guard.review({ ...input, draft: "已为您办理退款" })).resolves.toMatchObject({ verdict: "block" });
   });
+
+  it("词边界匹配：子串误报不 block，整词/短语仍 block", async () => {
+    const guard = createGuard({ groupConfig: groupConfigWithBlacklist(["spam"]) });
+    await expect(guard.review({ ...input, draft: "newspaper delivery update" })).resolves.toMatchObject({
+      verdict: "pass",
+    });
+    await expect(guard.review({ ...input, draft: "this looks like spam" })).resolves.toMatchObject({
+      verdict: "block",
+      reasons: ["spam"],
+    });
+  });
 });

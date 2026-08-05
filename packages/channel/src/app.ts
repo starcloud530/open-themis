@@ -132,12 +132,14 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     return apiOk(toReplyApiData(res));
   }
 
-  /** 话术库召回单测：先强制 toEnglish（无视组 translate 开关），再与 Agent search_templates 同源打分 */
+  /** 话术库召回单测：先强制 toEnglish（无视组 translate 开关），再与 Agent search_templates 同源打分（全等优先 + 可选语义） */
   async function runTemplateSearch(body: z.infer<typeof templateSearchSchema>) {
     const templates = await deps.store.templates.byGroup(body.group_id);
     const translated = await deps.translator.toEnglish(body.query);
     const queryEn = translated.text;
-    const hits = searchTemplateFamilies(templates, queryEn, body.top_k ?? 3);
+    const hits = await searchTemplateFamilies(templates, queryEn, body.top_k ?? 3, {
+      embedClient: deps.embedClient,
+    });
     return apiOk({
       query: body.query,
       query_en: queryEn,
