@@ -6,7 +6,7 @@
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@themis/contracts": "workspace:*",
-    "@ladybugdb/core": "^0.18.3",
+    "@ladybugdb/core": "^0.19.0",
     "@zvec/zvec": "^0.6.0"
   },
   "devDependencies": {
