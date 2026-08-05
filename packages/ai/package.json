@@ -3,9 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "dependencies": {
     "@themis/contracts": "workspace:*",
+    "franc-min": "^6.2.0",
     "zod": "^3.24.0"
   }
 }

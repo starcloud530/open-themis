@@ -44,7 +44,7 @@ const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "0";
 
 const WEB_TOKEN_STORAGE_KEY = "themis_web_token";
 
-/** Bearer token for admin mutate APIs; must match server THEMIS_WEB_TOKEN when set. */
+/** Bearer token for admin APIs; must match server THEMIS_WEB_TOKEN when set. */
 function getWebToken(): string | undefined {
   const fromEnv = process.env.NEXT_PUBLIC_THEMIS_WEB_TOKEN?.trim();
   if (fromEnv) return fromEnv;
@@ -55,7 +55,7 @@ function getWebToken(): string | undefined {
   return undefined;
 }
 
-function mutateAuthHeaders(): Record<string, string> {
+function authHeaders(): Record<string, string> {
   const token = getWebToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
@@ -83,15 +83,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const base = getApiBase();
-  const method = init?.method?.toUpperCase() ?? "GET";
-  const isMutate = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
   let res: Response;
   try {
     res = await fetch(`${base}${path}`, {
       ...init,
       headers: {
         "Content-Type": "application/json",
-        ...(isMutate ? mutateAuthHeaders() : {}),
+        ...authHeaders(),
         ...init?.headers,
       },
     });

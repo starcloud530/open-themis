@@ -198,21 +198,10 @@ export function createLlmClient(
   };
 }
 
-function detectLanguage(text: string): string {
-  if (/[\u4E00-\u9FFF\u3400-\u4DBF]/u.test(text)) return "zh";
-  if (/[\u0400-\u04FF]/u.test(text)) return "ru";
-  if (/[\u3040-\u30FF]/u.test(text)) return "ja";
-  if (/[\uAC00-\uD7AF]/u.test(text)) return "ko";
-  return "unknown";
-}
+import { detectLanguage, isLikelyEnglish } from "./lid.js";
 
-function isLikelyEnglish(text: string): boolean {
-  if (detectLanguage(text) !== "unknown") return false;
-  const letters = [...text].filter((char) => /\p{L}/u.test(char));
-  if (letters.length === 0) return true;
-  const asciiLetters = letters.filter((char) => /[A-Za-z]/.test(char)).length;
-  return asciiLetters / letters.length >= 0.9;
-}
+export { detectLanguage, isLikelyEnglish, resolveLanguage } from "./lid.js";
+export type { LanguageDecision } from "./lid.js";
 
 export function createTranslator(llm: LlmClient): Translator {
   async function translate(text: string, targetLang: string): Promise<{ text: string }> {

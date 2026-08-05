@@ -138,19 +138,19 @@ PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfi
 | Hot reload | **In-process:** cache updates immediately — subsequent `resolve` / `GET` / `reply` see new config without restart |
 | Cold reload | **Process restart:** new resolver loads from disk (`assets/{groupId}/config.yaml` deep-merged with global config) |
 | Secrets | **Not** exposed — no `llm.api_key` / `embedding.api_key` in `GroupConfig`; PUT never writes global secret fields |
-| Auth | When `THEMIS_WEB_TOKEN` is set, `PUT` requires `Authorization: Bearer <token>`; unset = open (local / CI). Web client: `NEXT_PUBLIC_THEMIS_WEB_TOKEN` |
+| Auth | When `THEMIS_WEB_TOKEN` is set, admin `GET`/`PUT` (and other mutates) require `Authorization: Bearer <token>`; unset = open (local / CI). Web client: `NEXT_PUBLIC_THEMIS_WEB_TOKEN` |
 | UI | Settings page: connection today; group policy editor via [#15](https://github.com/starcloud530/open-themis/issues/15) |
 
 On startup, the server loads `assets/{groupId}/config.yaml` from disk. A `PUT` updates the in-process cache **and** overwrites the group file so changes survive restart.
 
 ### Web admin token (`THEMIS_WEB_TOKEN`)
 
-Optional shared secret for **mutating** admin APIs (group config, KB ingest/delete, QA templates, eval cases). When **unset or empty**, no auth is required — local dogfood and CI stay unchanged.
+Optional shared secret for **admin** APIs (group config, KB, QA templates, eval cases, sessions, traces, groups). When **unset or empty**, no auth is required — local dogfood and CI stay unchanged.
 
 | Variable | Where | Purpose |
 |----------|-------|---------|
-| `THEMIS_WEB_TOKEN` | Server (`apps/server`) | Enable Bearer auth on admin writes when set |
-| `NEXT_PUBLIC_THEMIS_WEB_TOKEN` | Web (`apps/web`) | Send `Authorization: Bearer …` on mutate requests; must match server token |
+| `THEMIS_WEB_TOKEN` | Server (`apps/server`) | Enable Bearer auth on admin reads and writes when set |
+| `NEXT_PUBLIC_THEMIS_WEB_TOKEN` | Web (`apps/web`) | Send `Authorization: Bearer …` on admin requests; must match server token |
 
 Example:
 
@@ -159,7 +159,7 @@ export THEMIS_WEB_TOKEN=change-me-in-production
 export NEXT_PUBLIC_THEMIS_WEB_TOKEN=change-me-in-production
 ```
 
-`GET` endpoints (health, reply, group config read, sessions, traces) remain open for playground read access.
+`GET` endpoints for CS runtime (`/healthz`, `/v1/reply`, `/v1/reply/stream`, `/v1/webhook`, template search) remain open. Admin reads (sessions, traces, KB, QA, groups, group config, evals) require Bearer when the token is set.
 
 ## Docker Compose
 

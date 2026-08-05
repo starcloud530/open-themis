@@ -96,15 +96,25 @@ describe("@themis/ai", () => {
     });
   });
 
-  it("英语直通且中文会触发翻译", async () => {
+  it("高置信英语直通且中文会触发翻译", async () => {
     const chat = vi.fn().mockResolvedValue({ text: "hello", usage: { prompt_tokens: 0, completion_tokens: 0 }, model: "test" });
     const translator = createTranslator({ chat, structured: vi.fn() } as unknown as LlmClient);
-    await expect(translator.toEnglish("Hello, how are you?")).resolves.toEqual({
-      text: "Hello, how are you?",
+    await expect(translator.toEnglish("How do I change the application language settings?")).resolves.toEqual({
+      text: "How do I change the application language settings?",
       sourceLang: "en",
     });
     expect(chat).not.toHaveBeenCalled();
     await expect(translator.toEnglish("你好")).resolves.toEqual({ text: "hello", sourceLang: "zh" });
+    expect(chat).toHaveBeenCalledOnce();
+  });
+
+  it("法语 query 不会英语直通", async () => {
+    const chat = vi.fn().mockResolvedValue({ text: "How to change language?", usage: { prompt_tokens: 0, completion_tokens: 0 }, model: "test" });
+    const translator = createTranslator({ chat, structured: vi.fn() } as unknown as LlmClient);
+    await expect(translator.toEnglish("Comment changer la langue de l'application ?")).resolves.toEqual({
+      text: "How to change language?",
+      sourceLang: "fr",
+    });
     expect(chat).toHaveBeenCalledOnce();
   });
 });

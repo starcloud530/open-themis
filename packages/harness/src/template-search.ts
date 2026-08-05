@@ -1,18 +1,8 @@
 import type { QaTemplate } from "@themis/contracts";
-
-const STOPWORDS = new Set([
-  "a", "an", "the", "is", "are", "was", "were", "be", "been", "do", "does", "did",
-  "can", "could", "will", "would", "should", "may", "might", "i", "you", "my", "me",
-  "it", "its", "to", "of", "in", "on", "for", "with", "and", "or", "how", "what",
-  "why", "when", "where", "who", "please", "there", "this", "that", "your",
-]);
+import { tokenize } from "@themis/text";
 
 function contentTokens(text: string): Set<string> {
-  const tokens = text
-    .toLowerCase()
-    .split(/[^a-z0-9\u4e00-\u9fff]+/u)
-    .filter((t) => t.length > 0 && !STOPWORDS.has(t));
-  return new Set(tokens);
+  return new Set(tokenize(text, { dropStopwords: true }));
 }
 
 function overlapScore(a: Set<string>, b: Set<string>): number {

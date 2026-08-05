@@ -125,7 +125,7 @@ export function registerEvalRoutes(
 ): void {
   const guard = webAuth ?? (async (_c, next) => next());
 
-  app.get("/v1/evals/cases", async (c) => {
+  app.get("/v1/evals/cases", guard, async (c) => {
     const groupId = c.req.query("group_id");
     const suite = c.req.query("suite") ?? undefined;
     if (!groupId) return c.json({ error: "invalid_request", message: "group_id required" }, 400);
@@ -155,13 +155,13 @@ export function registerEvalRoutes(
     return c.json({ ok: true });
   });
 
-  app.get("/v1/evals/results", async (c) => {
+  app.get("/v1/evals/results", guard, async (c) => {
     const groupId = c.req.query("group_id");
     if (!groupId) return c.json({ error: "invalid_request", message: "group_id required" }, 400);
     return c.json(latestResults.get(groupId) ?? []);
   });
 
-  app.get("/v1/evals/summaries", async (c) => {
+  app.get("/v1/evals/summaries", guard, async (c) => {
     const groupId = c.req.query("group_id");
     if (!groupId) return c.json({ error: "invalid_request", message: "group_id required" }, 400);
     return c.json(latestSummaries.get(groupId) ?? []);
@@ -255,7 +255,7 @@ export function registerEvalRoutes(
     return c.json({ run_id: runId, status: "running" }, 202);
   });
 
-  app.get("/v1/evals/runs/:runId", async (c) => {
+  app.get("/v1/evals/runs/:runId", guard, async (c) => {
     const run = runs.get(c.req.param("runId"));
     if (!run) return c.json({ error: "not_found" }, 404);
     return c.json(run);

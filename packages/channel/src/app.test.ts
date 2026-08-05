@@ -383,6 +383,7 @@ describe("createChannelApp", () => {
     };
     const putBody = JSON.stringify(payload);
     const putHeaders = { "content-type": "application/json" };
+    const bearer = { authorization: "Bearer secret-token" };
 
     const secured = createChannelApp(deps, {
       groupConfigAdmin: groupConfig,
@@ -407,13 +408,16 @@ describe("createChannelApp", () => {
 
     const ok = await secured.request("/v1/group/config?group_id=G1", {
       method: "PUT",
-      headers: { ...putHeaders, authorization: "Bearer secret-token" },
+      headers: { ...putHeaders, ...bearer },
       body: putBody,
     });
     expect(ok.status).toBe(200);
 
     const getNoAuth = await secured.request("/v1/group/config?group_id=G1");
-    expect(getNoAuth.status).toBe(200);
+    expect(getNoAuth.status).toBe(401);
+
+    const getOk = await secured.request("/v1/group/config?group_id=G1", { headers: bearer });
+    expect(getOk.status).toBe(200);
 
     const open = createChannelApp(deps, { groupConfigAdmin: groupConfig });
     const openPut = await open.request("/v1/group/config?group_id=G1", {
@@ -422,5 +426,68 @@ describe("createChannelApp", () => {
       body: putBody,
     });
     expect(openPut.status).toBe(200);
+
+    const openGet = await open.request("/v1/group/config?group_id=G1");
+    expect(openGet.status).toBe(200);
+  });
+
+  it("敏感 GET web auth：配置 token 时无 Bearer 401、有 Bearer 200；未配置 token 仍 200", async () => {
+    const groupConfig = createInMemoryGroupConfigResolver();
+    const deps = buildMockDeps();
+    deps.groupConfig = groupConfig;
+    const bearer = { authorization: "Bearer secret-token" };
+    const secured = createChannelApp(deps, {
+      groupConfigAdmin: groupConfig,
+      listGroups: () => [{ id: "G1", label: "One" }],
+      webToken: "secret-token",
+      admin: {
+        store: deps.store,
+        kbPipeline: { ingest: async () => ({ docId: "x", chunks: 0 }), remove: async () => {} },
+      },
+    });
+
+    await secured.request("/v1/reply", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    const sensitiveGets = [
+      "/v1/sessions?group_id=G-fixture-a",
+      "/v1/sessions/c-1",
+      "/v1/groups",
+      "/v1/group/config?group_id=G1",
+      "/v1/kb/docs?group_id=G-fixture-a",
+      "/v1/qa/templates?group_id=G-fixture-a",
+    ];
+
+    for (const path of sensitiveGets) {
+      const denied = await secured.request(path);
+      expect(denied.status, path).toBe(401);
+      const allowed = await secured.request(path, { headers: bearer });
+      expect(allowed.status, path).toBe(200);
+    }
+
+    const open = createChannelApp(deps, {
+      groupConfigAdmin: groupConfig,
+      listGroups: () => [{ id: "G1" }],
+      admin: {
+        store: deps.store,
+        kbPipeline: { ingest: async () => ({ docId: "x", chunks: 0 }), remove: async () => {} },
+      },
+    });
+    for (const path of sensitiveGets) {
+      const res = await open.request(path);
+      expect(res.status, path).toBe(200);
+    }
+
+    const health = await secured.request("/healthz");
+    expect(health.status).toBe(200);
+    const reply = await secured.request("/v1/reply", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(reply.status).toBe(200);
   });
 });

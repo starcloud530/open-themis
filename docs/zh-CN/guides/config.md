@@ -138,19 +138,19 @@ PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfi
 | 热更新 | **进程内：** 缓存立即生效 — 后续 `resolve` / `GET` / `reply` 无需重启即可读到新配置 |
 | 冷启动 | **进程重启：** 新 resolver 从磁盘加载（`assets/{groupId}/config.yaml` 与全局配置 deep-merge） |
 | 密钥 | **不暴露** — `GroupConfig` 无 `llm.api_key` / `embedding.api_key`；`PUT` 不会写入全局密钥字段 |
-| 鉴权 | 设置 `THEMIS_WEB_TOKEN` 后 `PUT` 需 `Authorization: Bearer <token>`；未设置则开放（本地 / CI）。Web 端：`NEXT_PUBLIC_THEMIS_WEB_TOKEN` |
+| 鉴权 | 设置 `THEMIS_WEB_TOKEN` 后管理端 `GET`/`PUT`（及其他写操作）需 `Authorization: Bearer <token>`；未设置则开放（本地 / CI）。Web 端：`NEXT_PUBLIC_THEMIS_WEB_TOKEN` |
 | UI | Settings：当前为连接配置；组策略编辑 [#15](https://github.com/starcloud530/open-themis/issues/15) |
 
 启动时从磁盘加载 `assets/{groupId}/config.yaml`。`PUT` 会更新进程内缓存**并**覆盖组文件，重启后仍保留变更。
 
 ### Web 管理台 token（`THEMIS_WEB_TOKEN`）
 
-可选共享密钥，用于**写操作**管理 API（组配置、知识库增删、话术模板、评测用例等）。**未设置或为空**时不校验 — 本地开发与 CI 行为不变。
+可选共享密钥，用于**管理端** API（组配置、知识库、话术模板、评测用例、会话、轨迹、业务线等）。**未设置或为空**时不校验 — 本地开发与 CI 行为不变。
 
 | 变量 | 位置 | 说明 |
 |------|------|------|
-| `THEMIS_WEB_TOKEN` | 服务端（`apps/server`） | 设置后对管理写接口启用 Bearer 鉴权 |
-| `NEXT_PUBLIC_THEMIS_WEB_TOKEN` | Web（`apps/web`） | 写请求携带 `Authorization: Bearer …`，须与服务端 token 一致 |
+| `THEMIS_WEB_TOKEN` | 服务端（`apps/server`） | 设置后对管理读/写接口启用 Bearer 鉴权 |
+| `NEXT_PUBLIC_THEMIS_WEB_TOKEN` | Web（`apps/web`） | 管理请求携带 `Authorization: Bearer …`，须与服务端 token 一致 |
 
 示例：
 
@@ -159,7 +159,7 @@ export THEMIS_WEB_TOKEN=change-me-in-production
 export NEXT_PUBLIC_THEMIS_WEB_TOKEN=change-me-in-production
 ```
 
-`GET` 接口（健康检查、回复、组配置读取、会话、轨迹等）保持开放，供 playground 只读访问。
+客服运行时 `GET`（`/healthz`、`/v1/reply`、`/v1/reply/stream`、`/v1/webhook`、话术检索）保持开放。管理只读（会话、轨迹、知识库、话术、业务线、组配置、评测等）在设置 token 后需 Bearer。
 
 ## Docker Compose
 

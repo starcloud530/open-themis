@@ -289,20 +289,20 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     };
   }
 
-  app.get("/v1/sessions", async (c) => {
+  app.get("/v1/sessions", webAuth, async (c) => {
     const groupId = c.req.query("group_id");
     if (!groupId) return c.json({ error: "invalid_request", message: "group_id required" }, 400);
     const metas = await deps.memory.list(groupId);
     return c.json(await Promise.all(metas.map(buildSessionDetail)));
   });
 
-  app.get("/v1/sessions/:conversationId", async (c) => {
+  app.get("/v1/sessions/:conversationId", webAuth, async (c) => {
     const meta = await deps.memory.get(c.req.param("conversationId"));
     if (!meta) return c.json({ error: "not_found" }, 404);
     return c.json(await buildSessionDetail(meta));
   });
 
-  app.get("/v1/traces/list", async (c) => {
+  app.get("/v1/traces/list", webAuth, async (c) => {
     if (!opts.traceQuery) {
       return c.json({ error: "trace_query_unavailable" }, 501);
     }
@@ -323,7 +323,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     return c.json({ traces });
   });
 
-  app.get("/v1/traces/:traceId", async (c) => {
+  app.get("/v1/traces/:traceId", webAuth, async (c) => {
     if (!opts.traceQuery) {
       return c.json({ error: "trace_query_unavailable" }, 501);
     }
@@ -334,7 +334,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     return c.json(replay);
   });
 
-  app.get("/v1/traces", async (c) => {
+  app.get("/v1/traces", webAuth, async (c) => {
     if (!opts.traceQuery) {
       return c.json({ error: "trace_query_unavailable" }, 501);
     }
@@ -359,7 +359,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
 
   const requireAdmin = () => opts.admin ?? null;
 
-  app.get("/v1/kb/docs", async (c) => {
+  app.get("/v1/kb/docs", webAuth, async (c) => {
     const admin = requireAdmin();
     if (!admin) return c.json({ error: "admin_unavailable" }, 501);
     const groupId = c.req.query("group_id");
@@ -374,7 +374,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     });
   });
 
-  app.get("/v1/kb/docs/:docId/chunks", async (c) => {
+  app.get("/v1/kb/docs/:docId/chunks", webAuth, async (c) => {
     const admin = requireAdmin();
     if (!admin?.listDocChunks) return c.json({ error: "chunks_unavailable" }, 501);
     const groupId = c.req.query("group_id");
@@ -409,7 +409,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     return c.json({ ok: true });
   });
 
-  app.get("/v1/qa/templates", async (c) => {
+  app.get("/v1/qa/templates", webAuth, async (c) => {
     const admin = requireAdmin();
     if (!admin) return c.json({ error: "admin_unavailable" }, 501);
     const groupId = c.req.query("group_id");
@@ -432,7 +432,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
   // 业务线发现（assets 目录扫描；展示名来自组配置 meta）
   // ------------------------------------------------------------------
 
-  app.get("/v1/groups", async (c) => {
+  app.get("/v1/groups", webAuth, async (c) => {
     if (!opts.listGroups) {
       return c.json({ error: "groups_unavailable" }, 501);
     }
@@ -444,7 +444,7 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
   // 组配置（playground / ops preview；进程内缓存）
   // ------------------------------------------------------------------
 
-  app.get("/v1/group/config", async (c) => {
+  app.get("/v1/group/config", webAuth, async (c) => {
     if (!opts.groupConfigAdmin) {
       return c.json({ error: "group_config_unavailable" }, 501);
     }
