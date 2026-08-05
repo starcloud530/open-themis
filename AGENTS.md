@@ -87,11 +87,26 @@ gh api repos/starcloud530/open-themis/branches/main/protection
 
 Use `gh` against `starcloud530/open-themis`. Prefer **comment → then close/merge**; never silent-close. Keep threads actionable and linked.
 
+### Work tracking: issue-first (optimizations & backlog)
+
+**All subsequent work items — especially optimizations, refactors, docs/DX polish, CI hardening, Dependabot follow-ups — start as a GitHub Issue** before (or at the same time as) coding. Issues are both the **record** and the **schedule/backlog**.
+
+| Rule | Detail |
+|------|--------|
+| Open first | Before implementing an optimization (or non-trivial change), `gh issue create` with problem, acceptance criteria, and rough priority (`P0`/`P1`/`P2` in title or body). Label appropriately (`enhancement`, `bug`, `docs`, …). |
+| One issue ↔ one deliverable | Prefer one shippable outcome per issue; split large themes into child issues rather than a mega-issue. |
+| PR links issue | Every PR that does the work must reference `Fixes #N` (full resolve) or `Refs #N` (partial). No drive-by `main` commits for tracked work without an issue. |
+| Close only when done | **Close an issue only after the fix/optimization is on `main`** (merge with `Fixes #N`, or explicit close citing the merge). Opening a PR ≠ done. |
+| Not planned | Closing without shipping is allowed only as **not planned** (dup / OOS / won't fix), with a comment — not as a shortcut to clear the board. |
+| Chat ≠ tracker | User/agent chat may decide priority; the durable backlog lives in Issues. If we agree an optimization in chat, open the issue in the same turn. |
+
+Trivial typos / single-line doc fixes may skip a dedicated issue only when the user explicitly says so; default remains issue-first.
+
 ### Issues
 
 | Action | When | How |
 |--------|------|-----|
-| Triage | New or revived issue | Label (`bug` / `enhancement` / `question` / `docs` / `dependencies`); one-line ack if it will wait |
+| Triage | New or revived issue | Label (`bug` / `enhancement` / `question` / `docs` / `dependencies`); one-line ack if it will wait; note priority/schedule in comment if known |
 | Update | Work started or blocked | Comment status + next step; link the PR with `Fixes #N` / `Refs #N` |
 | Close as **completed** | Fixed on `main` | Prefer auto-close via merge commit/`Fixes #N`. Else `gh issue close N --comment "…"` citing the merge commit or PR |
 | Close as **not planned** | Dup / OOS / won't fix / obsolete | `gh issue close N --reason "not planned" --comment "…"` with why + pointer (dup issue, docs, discussion) |

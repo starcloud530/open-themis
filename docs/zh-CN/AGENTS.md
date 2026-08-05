@@ -69,9 +69,22 @@ pnpm eval:p0 --deps mock --allow-known-failures
 
 对 `starcloud530/open-themis` 用 `gh` 操作。原则：**先评论，再关闭/合并**；禁止无说明关闭。
 
+### 工作追踪：Issue 先行（优化与排期）
+
+**后续所有事项——尤其优化、重构、文档/DX、CI 加固、Dependabot 跟进——一律先开 GitHub Issue 再写代码。** Issue 既是记录，也是排期/待办板。
+
+- **先开再做**：`gh issue create` 写清问题、验收标准、大致优先级（`P0`/`P1`/`P2`），并打标签。
+- **一事一 Issue**：可交付结果拆开，避免巨型 Issue。
+- **PR 挂 Issue**：完整解决用 `Fixes #N`，部分用 `Refs #N`；有追踪的工作禁止无 Issue 的顺手直推。
+- **解决后才关**：只有进 `main` 才能关；开了 PR ≠ 完成。
+- **不做才 not planned**：重复 / 超范围 / 明确不做时才无交付关闭，并留言说明。
+- **聊天约定要落 Issue**：对话里定下的优化，同一轮就开 Issue。
+
+纯笔误级改动仅在用户明确说可跳过时例外；默认仍 Issue 先行。
+
 ### Issue
 
-- **分诊**：打标签（`bug` / `enhancement` / `question` / `docs` / `dependencies`）；若暂缓则一句话确认。
+- **分诊**：打标签（`bug` / `enhancement` / `question` / `docs` / `dependencies`）；若暂缓则一句话确认，已知优先级写进评论。
 - **更新**：开工或受阻时评论状态 + 下一步；用 `Fixes #N` / `Refs #N` 挂 PR。
 - **完成关闭**：优先靠合并自动关；否则 `gh issue close N --comment` 并写明 PR/commit。
 - **不计划关闭**：重复 / 超出范围 / 不做 / 过时 → `--reason "not planned"` + 原因与替代链接。
