@@ -65,7 +65,9 @@ pnpm cli --group G-themis "What is the hard gate?"
 
 `pnpm demo` refuses to run if `llm` / `embedding` are still `mock`. Expected: tools → evidence → hard gate → `input_type=0` (or escalate when the gate says so).
 
-## 5. Browser playground
+## 5. Browser playground (ops console preview)
+
+The web app is a **developer playground / ops console (preview)** — for local try-out, KB/session/trace inspection, and eval views. It is **not** a production admin console or IAM surface. See [apps/web/README.md](../apps/web/README.md) and epic [#14](https://github.com/starcloud530/open-themis/issues/14).
 
 ```bash
 pnpm dev                                          # API :8080

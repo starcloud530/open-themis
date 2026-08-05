@@ -65,7 +65,9 @@ pnpm cli --group G-themis "What is the hard gate?"
 
 若 `llm` / `embedding` 仍是 `mock`，`pnpm demo` 会直接拒绝。预期：工具调用 → 证据 → 硬门禁 → `input_type=0`（或按门禁转人工）。
 
-## 5. 浏览器 playground
+## 5. 浏览器 playground（运维控制台预览）
+
+Web 应用是**开发者 playground / 运维控制台（预览）**——用于本地试用、知识库/会话/trace 查看与评测看板，**不是**生产管理台或 IAM 界面。见 [apps/web/README.md](../../apps/web/README.md) 与 epic [#14](https://github.com/starcloud530/open-themis/issues/14)。
 
 ```bash
 pnpm dev                                          # API :8080

@@ -1,4 +1,4 @@
-import type { Guard, ThemisConfig, LlmClient } from "@themis/contracts";
+import type { GroupConfigResolver, Guard, LlmClient } from "@themis/contracts";
 import { z } from "zod";
 import { builtinForbiddenTerms, commitmentPatterns } from "./forbidden.js";
 
@@ -21,15 +21,16 @@ function commitmentReasons(text: string): string[] {
 }
 
 /** 规则层先行；LLM 只增加拦截能力，故障时不会改变已有安全结论。 */
-export function createGuard(opts: { config: ThemisConfig; llm?: LlmClient }): Guard {
+export function createGuard(opts: { groupConfig: GroupConfigResolver; llm?: LlmClient }): Guard {
   return {
-    async review({ draft }) {
-      const forbidden = findTerms(draft, [...builtinForbiddenTerms, ...opts.config.guard.blacklist]);
+    async review({ groupId, draft }) {
+      const group = opts.groupConfig(groupId);
+      const forbidden = findTerms(draft, [...builtinForbiddenTerms, ...group.guard.blacklist]);
       if (forbidden.length > 0) {
         return { verdict: "block", reply: null, reasons: forbidden };
       }
 
-      const commitments = opts.config.guard.forbid_commitments ? commitmentReasons(draft) : [];
+      const commitments = group.guard.forbid_commitments ? commitmentReasons(draft) : [];
       if (commitments.length > 0) {
         return { verdict: "rewrite", reply: safeCommitmentRewrite, reasons: commitments };
       }

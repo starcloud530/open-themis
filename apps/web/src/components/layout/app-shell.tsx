@@ -56,7 +56,7 @@ export function Sidebar() {
         </div>
         <div>
           <div className="text-sm font-semibold">Themis</div>
-          <div className="text-xs text-muted-foreground">AI 客服管理台</div>
+          <div className="text-xs text-muted-foreground">Playground / Ops 预览</div>
         </div>
       </div>
       <nav className="flex flex-1 flex-col gap-4 p-3">

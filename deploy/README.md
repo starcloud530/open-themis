@@ -4,7 +4,7 @@
 
 ## 干什么的
 
-部署资产。`docker-compose.yml` 是全栈自托管的 Compose 脚手架（themis + web + postgres + qdrant）。
+部署资产。`docker-compose.yml` 是全栈自托管的 Compose 脚手架（themis + **web（开发者 playground / 运维控制台预览，非生产 IAM）** + postgres + qdrant）。见 [apps/web/README.md](../apps/web/README.md)、epic [#14](https://github.com/starcloud530/open-themis/issues/14)。
 
 **当前状态**：标准 Compose 为可编辑脚手架；镜像名在首次正式发布前为占位符。lite 单容器版与 Helm **尚未交付（Planned）**。
 
@@ -25,7 +25,7 @@ deploy/
 cd deploy
 cp ../config.example.yaml ./config.yaml   # 仓库根模板，填入 LLM key 等
 docker compose up -d
-# web 管理台 http://localhost:3000 ；API http://localhost:8080
+# web 开发者 playground / 运维控制台（预览）→ http://localhost:3000 ；API http://localhost:8080
 ```
 
 配置模板路径为**仓库根** `config.example.yaml`，不是 `config/config.example.yaml`。

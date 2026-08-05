@@ -4,6 +4,8 @@
 
 Themis 配置由仓库根 `config.example.yaml` 与每组 `assets/{groupId}/config.yaml` deep-merge 组成。本地秘密文件：`config.local.yaml`（gitignore）。
 
+**当前：** 编辑磁盘 YAML。**S1 预览工具**（[epic #14](https://github.com/starcloud530/open-themis/issues/14)）增加 `GET`/`PUT /v1/group/config`，供[开发者 playground / 运维控制台（预览）](../../../apps/web/README.md) 在进程内调整；落盘见 [#17](https://github.com/starcloud530/open-themis/issues/17)；API 鉴权见 [#19](https://github.com/starcloud530/open-themis/issues/19)。
+
 ## 快速复制
 
 ```bash
@@ -12,9 +14,11 @@ cp config.example.yaml config.local.yaml
 
 或通过环境变量：`THEMIS_CONFIG`、`THEMIS_LLM_API_KEY`、`THEMIS_LLM_BASE_URL`、`THEMIS_LLM_MODEL` 等。
 
-默认 **mock** provider，零外部依赖即可跑通 CLI 与 mock P0。
+默认 **mock** provider，零外部依赖即可跑通 CLI 与 mock P0。产品快速开始（`pnpm demo`）须在 `config.local.yaml` 配置真实 `llm` + `embedding`。
 
 ## 全局配置（`config.example.yaml`）
+
+基础设施与共享默认值。组文件通过 `deepMerge` 覆盖同名键。
 
 ### server
 
@@ -46,21 +50,21 @@ cp config.example.yaml config.local.yaml
 | `data_dir` | 嵌入式向量库文件目录 |
 | `mongo_uri` | Mongo 连接串（`driver: mongo` 时） |
 
-### conversation
+### conversation（全局默认）
 
 | 键 | 默认 | 说明 |
 |----|------|------|
 | `merge_window_seconds` | `8` | 连发消息合并窗口 |
 | `human_takeover_mutes_ai` | `true` | 人工接管后 AI 让位 |
 
-### rag
+### rag（全局默认）
 
 | 键 | 说明 |
 |----|------|
 | `top_k` | 检索条数 |
 | `score_threshold` | 相似度阈值 |
 
-### guard
+### guard（全局默认）
 
 | 键 | 说明 |
 |----|------|
@@ -74,15 +78,68 @@ cp config.example.yaml config.local.yaml
 | `enabled` | 是否记录 trace |
 | `langfuse_dual_write` | 可选 Langfuse 双写 |
 
-## 组配置（`assets/{groupId}/config.yaml`）
+## 组策略（`assets/{groupId}/config.yaml`）
 
-覆盖项示例（见 `examples/G-demo/config.yaml`）：
+按业务线的**策略旋钮**（见 `examples/G-demo/config.yaml`）。有效配置 = `deepMerge(全局, 组文件)`。
 
-- `components.intercept` / `translate` — 组件启停
-- Agent 工具包、迭代预算、gate 重试次数
-- 组级 rag / guard 覆盖
+### meta
 
-有效配置 = `deepMerge(全局, 组文件)`。
+| 键 | 说明 |
+|----|------|
+| `group_id` | 业务线 id（如 `G-demo`） |
+| `name` | 显示名称 |
+| `locale` | 默认语言提示 |
+
+### components（流程开关）
+
+| 键 | 默认 | 说明 |
+|----|------|------|
+| `translate` | `true` | 外层是否执行 translate |
+| `intercept` | `true` | Agent 前是否执行规则拦截 |
+| `guard` | `true` | Agent 后是否执行输出 guard |
+
+关闭的组件会跳过，trace 记录 `skipped`。
+
+### agent
+
+| 键 | 默认 | 说明 |
+|----|------|------|
+| `model` | （全局） | 可选：组级 LLM 模型覆盖 |
+| `max_iterations` | `6` | 单次运行最大工具调用轮数 |
+| `tools` | `templates`, `kb`, `escalate` | Harness 工具包（`submit_reply` 恒挂载） |
+| `system_prompt_suffix` | `""` | 追加到 system prompt 的业务说明 |
+| `gate.max_retries` | `2` | 硬 gate 失败后的重跑次数（不含首次） |
+| `gate.require_evidence` | `true` | `submit_reply` 须带本轮证据 |
+
+### intercept（规则层）
+
+| 键 | 说明 |
+|----|------|
+| `blacklist` | 拦截词 |
+| `whitelist` | 白名单（启用时） |
+| `to_human_patterns` | 命中即转人工（规则优先于 LLM） |
+
+### rag / guard / conversation（组级覆盖）
+
+键与全局 `rag`、`guard`、`conversation` 相同 — merge 后组值优先。
+
+## HTTP API（组配置）
+
+S1 支持读写**组策略**对象（不含全局 `llm` / `embedding` 密钥）：
+
+```
+GET  /v1/group/config?group_id=<id>  → { "config": GroupConfig }
+PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfig }
+```
+
+| 行为 | S1（预览） |
+|------|------------|
+| `PUT` 持久化 | 仅进程内缓存 — **重启即丢失**（落盘 [#17](https://github.com/starcloud530/open-themis/issues/17)） |
+| 密钥 | **不暴露** — `GroupConfig` 无 `llm.api_key` / `embedding.api_key` |
+| 鉴权 | S1 开放；[#19](https://github.com/starcloud530/open-themis/issues/19) 收紧 |
+| UI | Settings：当前为连接配置；组策略编辑 [#15](https://github.com/starcloud530/open-themis/issues/15) |
+
+启动时仍从磁盘加载 `assets/{groupId}/config.yaml`；`PUT` 在进程退出前覆盖内存解析器。
 
 ## Docker Compose
 
@@ -92,5 +149,7 @@ Compose 使用 `deploy/config.yaml`（从 `config.example.yaml` 复制）。路�
 
 ## 相关文档
 
+- [apps/web/README.md](../../../apps/web/README.md) — playground / 运维控制台（预览）
 - [concepts/architecture.md](../concepts/architecture.md) — 配置如何驱动 flow
 - [concepts/multi-kb-isolation.md](../concepts/multi-kb-isolation.md) — 多 `group_id` 资产布局
+- Epic [#14](https://github.com/starcloud530/open-themis/issues/14) — S1 Web / 配置预览

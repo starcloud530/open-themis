@@ -10,10 +10,9 @@ import type {
   Store,
   Translator,
 } from "@themis/contracts";
-import { defaultGroupConfig } from "@themis/contracts";
 import { createEmbedClient, createLlmClient, createTranslator } from "@themis/ai";
 import { createCsAgent } from "@themis/agent";
-import { createGroupConfigResolver } from "@themis/core";
+import { createGroupConfigResolver, createInMemoryGroupConfigResolver, type MutableGroupConfigResolver } from "@themis/core";
 import { createGuard } from "@themis/guard";
 import { createIntercept } from "@themis/intercept";
 import { createIntentRouter } from "@themis/intent-router";
@@ -60,6 +59,8 @@ export interface ThemisRuntime {
   kbPipeline: KbPipeline;
   ragStorage: RagStorage;
   traceQuery: TraceQuery;
+  /** 进程内可写组配置（PUT /v1/group/config 与 intercept/guard 按组列表共用） */
+  groupConfig: MutableGroupConfigResolver;
   shutdown(): Promise<void>;
 }
 
@@ -129,12 +130,12 @@ export async function buildRealDeps(
       ? createInMemoryMemory()
       : await createMongoMemory(config.storage.mongo_uri);
 
-  const groupConfig =
-    opts.groupConfig ??
+  const groupConfig: MutableGroupConfigResolver =
+    (opts.groupConfig as MutableGroupConfigResolver | undefined) ??
     (opts.assetsDir
       ? createGroupConfigResolver({ assetsDir: opts.assetsDir, global: config })
-      : () => defaultGroupConfig);
-  const guard = createGuard({ config, llm: llmAssist });
+      : createInMemoryGroupConfigResolver());
+  const guard = createGuard({ groupConfig, llm: llmAssist });
 
   // 内层客服 Agent 节点：mock provider 注入启发式脚本客户端（离线可跑），
   // 真实 provider 由 metis-core 按 config.llm 创建 OpenAI 兼容 tool-calling 客户端
@@ -150,7 +151,7 @@ export async function buildRealDeps(
   const deps: ThemisDeps = {
     config,
     tracer,
-    intercept: createIntercept({ config, llm: llmAssist, blacklist: config.guard.blacklist }),
+    intercept: createIntercept({ groupConfig, llm: llmAssist }),
     translator,
     intentRouter: createIntentRouter({ templates: store.templates, llm: llmAssist, config }),
     rag,
@@ -169,6 +170,7 @@ export async function buildRealDeps(
     kbPipeline,
     ragStorage,
     traceQuery,
+    groupConfig,
     async shutdown() {
       // 进程退出前释放 zvec/ladybug 文件锁与存储连接；trace sink 故障不阻塞退出
       await ragStorage.closeAll();

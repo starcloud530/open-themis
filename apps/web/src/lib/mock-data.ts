@@ -1,5 +1,6 @@
 import type {
   EvalCase,
+  GroupConfig,
   InputType,
   QaTemplate,
   ReplyResponse,
@@ -333,6 +334,7 @@ const evalCases: EvalCase[] = [
     id: "G-themis__template__greeting",
     suite: "template_hit",
     group_id: "G-themis",
+    source: "mock",
     query: "Hello",
     expect: { input_type_in: [0], reply_family: "greeting" },
   },
@@ -340,6 +342,7 @@ const evalCases: EvalCase[] = [
     id: "G-themis__abstain__off_topic",
     suite: "must_abstain",
     group_id: "G-themis",
+    source: "mock",
     query: "How do I fix my broken phone screen?",
     expect: { input_type_in: [1] },
   },
@@ -347,6 +350,7 @@ const evalCases: EvalCase[] = [
     id: "G-demo__template__cancel",
     suite: "template_hit",
     group_id: "G-demo",
+    source: "mock",
     query: "how do i cancel my subscription?",
     expect: { input_type_in: [0], reply_family: "cancel_subscription" },
   },
@@ -354,6 +358,7 @@ const evalCases: EvalCase[] = [
     id: "G-demo__cross_kb",
     suite: "cross_kb_isolation",
     group_id: "G-demo",
+    source: "mock",
     query: "Show me invoices on the alternate demo line",
     expect: {
       input_type_in: [1, 2],
@@ -590,7 +595,76 @@ async function mockReplyStream(
   return { input_type: inputType, reply, matched_type: matched?.family ?? null, trace_id: traceId };
 }
 
+/** Aligned with examples/G-themis/config.yaml and examples/G-demo/config.yaml */
+const groupConfigThemis: GroupConfig = {
+  meta: { group_id: "G-themis", name: "Themis Helpdesk", locale: "en" },
+  components: { translate: true, intercept: true, guard: true },
+  agent: {
+    max_iterations: 6,
+    tools: ["templates", "kb", "escalate"],
+    system_prompt_suffix:
+      "You are the Themis project helpdesk. Answer only about installing, configuring,\n" +
+      "evaluating, and contributing to Themis. Prefer approved templates when they match.\n" +
+      "For unknown product questions outside Themis, escalate to a human.\n" +
+      "Never invent production credentials or claim a feature is shipped if docs say Planned.\n",
+    gate: { max_retries: 2, require_evidence: true },
+  },
+  intercept: {
+    blacklist: ["scam"],
+    whitelist: [],
+    to_human_patterns: ["lawsuit", "lawyer"],
+  },
+  rag: { top_k: 5, score_threshold: 0.35 },
+  guard: {
+    forbid_commitments: true,
+    blacklist: ["production ready guarantee", "we will deploy for you"],
+  },
+  conversation: { merge_window_seconds: 8, human_takeover_mutes_ai: true },
+};
+
+const groupConfigDemo: GroupConfig = {
+  meta: { group_id: "G-demo", name: "Demo support line", locale: "en" },
+  components: { translate: true, intercept: true, guard: true },
+  agent: {
+    max_iterations: 6,
+    tools: ["templates", "kb", "escalate"],
+    system_prompt_suffix:
+      "This is a demo consumer app. Users ask about subscriptions, VIP limits, and account issues.\n" +
+      "Prefer escalating over answering from the wrong template.\n",
+    gate: { max_retries: 2, require_evidence: true },
+  },
+  intercept: {
+    blacklist: ["scam"],
+    whitelist: [],
+    to_human_patterns: ["lawsuit", "lawyer"],
+  },
+  rag: { top_k: 5, score_threshold: 0.35 },
+  guard: {
+    forbid_commitments: true,
+    blacklist: ["refund guaranteed", "full refund"],
+  },
+  conversation: { merge_window_seconds: 8, human_takeover_mutes_ai: true },
+};
+
+let groupConfigStore: Record<string, GroupConfig> = {
+  "G-themis": structuredClone(groupConfigThemis),
+  "G-demo": structuredClone(groupConfigDemo),
+};
+
 export const mockApi = {
+  getGroupConfig(groupId: GroupId): GroupConfig {
+    const cfg = groupConfigStore[groupId];
+    if (!cfg) throw new Error(`Unknown group: ${groupId}`);
+    return structuredClone(cfg);
+  },
+
+  updateGroupConfig(groupId: GroupId, config: GroupConfig): GroupConfig {
+    const next = structuredClone(config);
+    if (next.meta) next.meta = { ...next.meta, group_id: groupId };
+    groupConfigStore = { ...groupConfigStore, [groupId]: next };
+    return structuredClone(next);
+  },
+
   listKbDocs(groupId: GroupId): KbDocView[] {
     return docsStore.filter((d) => d.group_id === groupId);
   },

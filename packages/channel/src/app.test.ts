@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { defaultGroupConfig } from "@themis/contracts";
+import { createInMemoryGroupConfigResolver } from "@themis/core";
+import { createIntercept } from "@themis/intercept";
 import { buildMockDeps } from "@themis/mocks";
 import {
   createMemorySink,
@@ -296,5 +299,52 @@ describe("createChannelApp", () => {
     expect(data.trace_count).toBeGreaterThanOrEqual(1);
 
     expect((await app.request("/v1/traces/missing-id")).status).toBe(404);
+  });
+
+  it("GET/PUT /v1/group/config：未注入 501，Zod 拒绝无效 body，PUT 后 GET 一致", async () => {
+    const bare = createChannelApp(buildMockDeps());
+    expect((await bare.request("/v1/group/config?group_id=G1")).status).toBe(501);
+
+    const groupConfig = createInMemoryGroupConfigResolver();
+    const deps = buildMockDeps();
+    deps.groupConfig = groupConfig;
+    deps.intercept = createIntercept({ groupConfig });
+    const app = createChannelApp(deps, { groupConfigAdmin: groupConfig });
+
+    const missingGroup = await app.request("/v1/group/config");
+    expect(missingGroup.status).toBe(400);
+
+    const invalid = await app.request("/v1/group/config?group_id=G1", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ agent: { max_iterations: "not-a-number" } }),
+    });
+    expect(invalid.status).toBe(400);
+    const invalidJson = (await invalid.json()) as { error: string; issues: unknown[] };
+    expect(invalidJson.error).toBe("invalid_request");
+    expect(invalidJson.issues.length).toBeGreaterThan(0);
+
+    const payload = {
+      ...defaultGroupConfig,
+      intercept: { ...defaultGroupConfig.intercept, blacklist: ["api-blocked"] },
+    };
+    const put = await app.request("/v1/group/config?group_id=G1", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    expect(put.status).toBe(200);
+    const putJson = (await put.json()) as { code: number; data: { config: { intercept: { blacklist: string[] } } } };
+    expect(putJson.code).toBe(0);
+    expect(putJson.data.config.intercept.blacklist).toEqual(["api-blocked"]);
+
+    const get = await app.request("/v1/group/config?group_id=G1");
+    expect(get.status).toBe(200);
+    const getJson = (await get.json()) as { code: number; data: { config: { intercept: { blacklist: string[] } } } };
+    expect(getJson.data.config.intercept.blacklist).toEqual(["api-blocked"]);
+
+    await expect(deps.intercept.check({ groupId: "G1", message: "api-blocked word" })).resolves.toMatchObject({
+      action: "block",
+    });
   });
 });

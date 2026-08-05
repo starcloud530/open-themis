@@ -17,6 +17,7 @@ const dataDir = config.storage.data_dir ?? join(workspaceRoot, "data");
 const app = createApp(runtime.deps, {
   traceQuery: runtime.traceQuery,
   admin: runtime,
+  groupConfigAdmin: runtime.groupConfig,
   ragStorage: runtime.ragStorage,
   eval: {
     casesDir: join(dataDir, "eval-web-cases"),

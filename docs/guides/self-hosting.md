@@ -27,7 +27,7 @@ docker compose up -d
 | Service | Port | Notes |
 |---------|------|-------|
 | themis API | 8080 | `POST /api/v1/reply` |
-| web admin | 3000 | `THEMIS_API_URL=http://themis:8080` |
+| web playground / ops console (preview) | 3000 | `THEMIS_API_URL=http://themis:8080` — not production IAM; see [apps/web/README.md](../../apps/web/README.md) |
 | postgres | internal | Metadata (Compose default) |
 | qdrant | internal | Vector retrieval (Compose default) |
 

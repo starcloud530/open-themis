@@ -23,11 +23,13 @@ pnpm demo
 
 ## Open in the browser
 
+The web UI is a **developer playground / ops console (preview)** — not production admin. See [apps/web/README.md](../../../apps/web/README.md).
+
 ```bash
 # terminal 1 — API
 pnpm dev
 
-# terminal 2 — admin / playground
+# terminal 2 — developer playground / ops console (preview)
 NEXT_PUBLIC_USE_MOCK=0 pnpm --filter @themis/web dev
 ```
 

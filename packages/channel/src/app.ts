@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import {
+  groupConfigSchema,
   qaTemplateSchema,
   replyRequestSchema,
   type ConversationMeta,
@@ -14,6 +15,7 @@ import {
   type WireEvent,
 } from "@themis/contracts";
 import { runReply } from "@themis/core";
+import type { MutableGroupConfigResolver } from "@themis/core";
 import { searchTemplateFamilies } from "@themis/harness";
 import type { TraceQuery } from "@themis/trace-record";
 import { apiFail, apiOk, toReplyApiData, toV0ResponseData } from "./envelope.js";
@@ -22,6 +24,8 @@ import { v0CustomerServiceRequestSchema, v0ToReplyRequest } from "./v0-compat.js
 export interface ChannelAppOpts {
   /** 管理台轨迹查询；未注入时 traces 端点返回 501 */
   traceQuery?: TraceQuery;
+  /** 管理台组配置读写（进程内缓存，不落盘）；未注入时返回 501。Auth TBD #19 */
+  groupConfigAdmin?: MutableGroupConfigResolver;
   /** 管理台知识库/话术库读写；未注入时 admin 端点返回 501 */
   admin?: {
     store: Store;
@@ -414,6 +418,34 @@ export function createChannelApp(deps: ThemisDeps, opts: ChannelAppOpts = {}) {
     }
     await admin.store.templates.upsert(parsed.data);
     return c.json({ ok: true });
+  });
+
+  // ------------------------------------------------------------------
+  // 组配置（playground / ops preview；进程内缓存；Auth TBD #19）
+  // ------------------------------------------------------------------
+
+  app.get("/v1/group/config", async (c) => {
+    if (!opts.groupConfigAdmin) {
+      return c.json({ error: "group_config_unavailable" }, 501);
+    }
+    const groupId = c.req.query("group_id");
+    if (!groupId) return c.json({ error: "invalid_request", message: "group_id required" }, 400);
+    const config = opts.groupConfigAdmin(groupId);
+    return c.json(apiOk({ config }), 200);
+  });
+
+  app.put("/v1/group/config", async (c) => {
+    if (!opts.groupConfigAdmin) {
+      return c.json({ error: "group_config_unavailable" }, 501);
+    }
+    const groupId = c.req.query("group_id");
+    if (!groupId) return c.json({ error: "invalid_request", message: "group_id required" }, 400);
+    const parsed = groupConfigSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json({ error: "invalid_request", issues: parsed.error.issues }, 400);
+    }
+    const config = opts.groupConfigAdmin.upsert(groupId, parsed.data);
+    return c.json(apiOk({ config }), 200);
   });
 
   return app;

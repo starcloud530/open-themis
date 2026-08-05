@@ -78,7 +78,7 @@ Themis 正式路径，默认端口 `:8080`。
 |------|------|------------------|
 | `POST /api/v1/reply` | 新接入推荐 | `input_type`, `trace_id`, `reply`, `matched_type` |
 | `POST /api/v1/customer_service/responses` | v0.0 兼容 | `input_id`, `input_type`, `response` |
-| `POST /v1/reply` | 管理台/旧调用 | 同 `/api/v1/reply`（信封格式） |
+| `POST /v1/reply` | Playground / 旧调用 | 同 `/api/v1/reply`（信封格式） |
 | `POST /v1/reply/stream` | Playground SSE | SSE 事件流；末尾 `result` 为扁平 `ReplyResponse` |
 
 ### v0.0 兼容请求示例
@@ -108,7 +108,7 @@ v0 无 `conversation_id`；`user_id` 兼作会话键。
 - [ ] `language_code=zh` 返回中文回复
 - [ ] 不同 `group_id` 数据隔离（演示可用 `G-demo` / `G-alt`）
 - [ ] `input_type=1` 时 v0 `response` 为空字符串，Themis `reply` 为 `null`
-- [ ] 管理台解析信封：`envelope.code === 0` 后再读 `envelope.data`
+- [ ] Playground / 运维控制台客户端解析信封：`envelope.code === 0` 后再读 `envelope.data`
 
 ## 相关文档
 

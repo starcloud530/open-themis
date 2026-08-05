@@ -100,7 +100,7 @@ Session layer (8s merge window, human takeover) wraps `runReply` at the channel 
 | Path | Purpose |
 |------|---------|
 | [`packages/`](./packages/) | Library monorepo (`@themis/*`): contracts, core flow, metis-core/protocol, agent node + hard gate, harness tool pack, rag, guard, channel, store, mocks, … |
-| [`apps/`](./apps/) | Runnable apps: `server`, `cli`, `web` (admin UI), `widget`, `runtime` (dependency wiring) |
+| [`apps/`](./apps/) | Runnable apps: `server`, `cli`, `web` ([developer playground / ops console (preview)](./apps/web/README.md)), `widget`, `runtime` (dependency wiring) |
 | [`evals/`](./evals/) | Eval suites, datasets, runner, P0 CI gate — first-class citizen |
 | [`examples/`](./examples/) | Demo assets; **`G-themis`** = project self-serve helpdesk; `G-demo` = mechanism/eval line |
 | [`deploy/`](./deploy/) | `docker-compose` and deployment scaffolding |
@@ -116,6 +116,7 @@ This directory (`open-themis`) is the **English-first public internationalizatio
 |-----|-------|
 | [docs/README.md](./docs/README.md) | Doc index (concepts / guides / API) |
 | [docs/getting-started.md](./docs/getting-started.md) | 5-minute path: install → Themis Helpdesk → CLI / playground |
+| [apps/web/README.md](./apps/web/README.md) | Developer playground / ops console (preview); epic [#14](https://github.com/starcloud530/open-themis/issues/14) |
 | [examples/G-themis/README.md](./examples/G-themis/README.md) | Dogfooding helpdesk assets (docs → KB) |
 | [docs/concepts/architecture.md](./docs/concepts/architecture.md) | Outer flow + inner agent + hard gate |
 | [docs/concepts/input-type.md](./docs/concepts/input-type.md) | `input_type` 0/1/2 and human collaboration |

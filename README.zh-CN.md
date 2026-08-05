@@ -101,7 +101,7 @@ flowchart TD
 | 目录 | 说明 |
 |------|------|
 | [`packages/`](./packages/) | 库 monorepo（`@themis/*`）：contracts、core 控制流、metis-core/protocol、agent 节点与硬 gate、harness 工具包、rag、guard、channel、store、mocks 等 |
-| [`apps/`](./apps/) | 可运行程序：`server`、`cli`、`web`（管理台）、`widget`、`runtime`（依赖组装） |
+| [`apps/`](./apps/) | 可运行程序：`server`、`cli`、`web`（[开发者 playground / 运维控制台（预览）](./apps/web/README.md)）、`widget`、`runtime`（依赖组装） |
 | [`evals/`](./evals/) | 评测套件、数据集、runner、P0 CI 闸门——一等公民 |
 | [`examples/`](./examples/) | 脱敏演示资产（如 `G-demo`）；真实业务线复制到 gitignored 的 `assets/` |
 | [`deploy/`](./deploy/) | `docker-compose` 等部署资产 |
@@ -116,6 +116,7 @@ flowchart TD
 | [docs/zh-CN/README.md](./docs/zh-CN/README.md) | 文档索引（中文） |
 | [docs/zh-CN/concepts/eval-gate.md](./docs/zh-CN/concepts/eval-gate.md) | P0 评测闸门 |
 | [docs/zh-CN/getting-started.md](./docs/zh-CN/getting-started.md) | 5 分钟跑通：安装 → 演示业务线 → 第一次对话 |
+| [apps/web/README.md](./apps/web/README.md) | 开发者 playground / 运维控制台（预览）；epic [#14](https://github.com/starcloud530/open-themis/issues/14) |
 | [docs/zh-CN/concepts/architecture.md](./docs/zh-CN/concepts/architecture.md) | 架构：外层 flow + 内层 Agent + 硬 gate |
 | [docs/zh-CN/concepts/input-type.md](./docs/zh-CN/concepts/input-type.md) | `input_type` 0/1/2 与人工协同 |
 | [docs/zh-CN/concepts/evidence-and-gate.md](./docs/zh-CN/concepts/evidence-and-gate.md) | 证据收集与硬 gate 机制 |

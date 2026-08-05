@@ -1,4 +1,11 @@
-import type { EvalCase, KbDoc, QaTemplate, ReplyResponse, WireEvent } from "@themis/contracts";
+import type {
+  EvalCase,
+  GroupConfig,
+  KbDoc,
+  QaTemplate,
+  ReplyResponse,
+  WireEvent,
+} from "@themis/contracts";
 import type {
   EvalCaseResult,
   EvalSuiteSummary,
@@ -55,6 +62,36 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(`API ${path} failed: ${res.status} ${body}`);
   }
   return res.json() as Promise<T>;
+}
+
+function unwrapGroupConfigEnvelope(envelope: ApiEnvelope<{ config: GroupConfig }>): GroupConfig {
+  if (envelope.code !== 0) {
+    throw new Error(envelope.msg || "group config request failed");
+  }
+  if (!envelope.data?.config || typeof envelope.data.config !== "object") {
+    throw new Error("group config envelope missing data.config");
+  }
+  return envelope.data.config;
+}
+
+export async function getGroupConfig(groupId: GroupId): Promise<GroupConfig> {
+  if (USE_MOCK) return mockApi.getGroupConfig(groupId);
+  const envelope = await fetchJson<ApiEnvelope<{ config: GroupConfig }>>(
+    `/v1/group/config?group_id=${encodeURIComponent(groupId)}`,
+  );
+  return unwrapGroupConfigEnvelope(envelope);
+}
+
+export async function updateGroupConfig(
+  groupId: GroupId,
+  config: GroupConfig,
+): Promise<GroupConfig> {
+  if (USE_MOCK) return mockApi.updateGroupConfig(groupId, config);
+  const envelope = await fetchJson<ApiEnvelope<{ config: GroupConfig }>>(
+    `/v1/group/config?group_id=${encodeURIComponent(groupId)}`,
+    { method: "PUT", body: JSON.stringify(config) },
+  );
+  return unwrapGroupConfigEnvelope(envelope);
 }
 
 export async function listKbDocs(groupId: GroupId): Promise<KbDocView[]> {

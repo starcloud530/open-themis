@@ -78,7 +78,7 @@ Themis canonical path, default port `:8080`.
 |------|-----|------------------------|
 | `POST /api/v1/reply` | New integrations | `input_type`, `trace_id`, `reply`, `matched_type` |
 | `POST /api/v1/customer_service/responses` | v0.0 compat | `input_id`, `input_type`, `response` |
-| `POST /v1/reply` | Admin / legacy | Same as `/api/v1/reply` (envelope) |
+| `POST /v1/reply` | Playground / legacy | Same as `/api/v1/reply` (envelope) |
 | `POST /v1/reply/stream` | Playground SSE | SSE stream; final `result` is flat `ReplyResponse` |
 
 ### v0.0 compat request example
@@ -108,7 +108,7 @@ v0 has no `conversation_id`; `user_id` doubles as session key.
 - [ ] `language_code=zh` returns Chinese reply
 - [ ] Different `group_id` data isolated (demo: `G-demo` / `G-alt`)
 - [ ] `input_type=1`: v0 `response` is empty string; Themis `reply` is `null`
-- [ ] Admin UI parses envelope: `envelope.code === 0` before reading `envelope.data`
+- [ ] Playground / ops console clients parse envelope: `envelope.code === 0` before reading `envelope.data`
 
 ## Related docs
 

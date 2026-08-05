@@ -2,8 +2,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { defaultConfig, themisConfigSchema } from "@themis/contracts";
-import { createGroupConfigResolver, deepMerge } from "./group-config.js";
+import { defaultConfig, defaultGroupConfig, themisConfigSchema } from "@themis/contracts";
+import { createGroupConfigResolver, createInMemoryGroupConfigResolver, deepMerge } from "./group-config.js";
 
 const assetsDir = mkdtempSync(join(tmpdir(), "themis-assets-"));
 afterAll(() => rmSync(assetsDir, { recursive: true, force: true }));
@@ -50,5 +50,30 @@ describe("createGroupConfigResolver", () => {
     const cfg = resolve("G2");
     expect(cfg.components.translate).toBe(false);
     expect(cfg.agent.tools).toEqual(["templates", "escalate"]);
+  });
+
+  it("upsert 更新进程内缓存，不写盘", () => {
+    const resolve = createGroupConfigResolver({ assetsDir, global: defaultConfig });
+    const before = resolve("G-upsert");
+    expect(before.intercept.blacklist).toEqual([]);
+
+    const updated = resolve.upsert("G-upsert", {
+      ...before,
+      intercept: { ...before.intercept, blacklist: ["blocked-term"] },
+    });
+    expect(updated.intercept.blacklist).toEqual(["blocked-term"]);
+    expect(resolve("G-upsert").intercept.blacklist).toEqual(["blocked-term"]);
+  });
+});
+
+describe("createInMemoryGroupConfigResolver", () => {
+  it("懒加载默认配置并支持 upsert", () => {
+    const resolve = createInMemoryGroupConfigResolver();
+    const cfg = resolve.upsert("G-mem", {
+      ...defaultGroupConfig,
+      guard: { ...defaultGroupConfig.guard, blacklist: ["x"] },
+    });
+    expect(cfg.guard.blacklist).toEqual(["x"]);
+    expect(resolve("G-mem").guard.blacklist).toEqual(["x"]);
   });
 });

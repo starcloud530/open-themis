@@ -2,6 +2,8 @@
 
 Themis config is `config.example.yaml` at repo root deep-merged with per-group `assets/{groupId}/config.yaml`. Local secrets: `config.local.yaml` (gitignored).
 
+**Today:** edit YAML on disk. **S1 preview tooling** ([epic #14](https://github.com/starcloud530/open-themis/issues/14)) adds `GET`/`PUT /v1/group/config` for in-process tweaks from the [developer playground / ops console (preview)](../../apps/web/README.md); disk persistence lands in [#17](https://github.com/starcloud530/open-themis/issues/17); API auth in [#19](https://github.com/starcloud530/open-themis/issues/19).
+
 [简体中文](./zh-CN/guides/config.md)
 
 ## Quick copy
@@ -15,6 +17,8 @@ Or environment variables: `THEMIS_CONFIG`, `THEMIS_LLM_API_KEY`, `THEMIS_LLM_BAS
 Schema defaults stay **mock** so CI needs no keys. Product quick start (`pnpm demo`) requires real `llm` + `embedding` providers in `config.local.yaml`.
 
 ## Global config (`config.example.yaml`)
+
+Infrastructure and shared defaults. Group files override matching keys via `deepMerge`.
 
 ### server
 
@@ -46,21 +50,21 @@ Schema defaults stay **mock** so CI needs no keys. Product quick start (`pnpm de
 | `data_dir` | Embedded vector store directory |
 | `mongo_uri` | Mongo connection string when `driver: mongo` |
 
-### conversation
+### conversation (global default)
 
 | Key | Default | Description |
 |-----|---------|-------------|
 | `merge_window_seconds` | `8` | Burst message merge window |
 | `human_takeover_mutes_ai` | `true` | AI steps back after human takeover |
 
-### rag
+### rag (global default)
 
 | Key | Description |
 |-----|-------------|
 | `top_k` | Retrieval count |
 | `score_threshold` | Similarity threshold |
 
-### guard
+### guard (global default)
 
 | Key | Description |
 |-----|-------------|
@@ -74,15 +78,68 @@ Schema defaults stay **mock** so CI needs no keys. Product quick start (`pnpm de
 | `enabled` | Record traces |
 | `langfuse_dual_write` | Optional Langfuse dual-write |
 
-## Group config (`assets/{groupId}/config.yaml`)
+## Group policy (`assets/{groupId}/config.yaml`)
 
-Override examples (see `examples/G-demo/config.yaml`):
+Per-business-line **policy knobs** (see `examples/G-demo/config.yaml`). Effective config = `deepMerge(global, group file)`.
 
-- `components.intercept` / `translate` — component toggles
-- Agent tool pack, iteration budget, gate retry count
-- Per-group rag / guard overrides
+### meta
 
-Effective config = `deepMerge(global, group file)`.
+| Key | Description |
+|-----|-------------|
+| `group_id` | Business line id (e.g. `G-demo`) |
+| `name` | Display name |
+| `locale` | Default locale hint |
+
+### components (flow toggles)
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `translate` | `true` | Run translate stage in outer flow |
+| `intercept` | `true` | Run rule intercept before agent |
+| `guard` | `true` | Run output guard after agent |
+
+Disabled components are skipped; traces record `skipped`.
+
+### agent
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `model` | (global) | Optional per-group LLM model override |
+| `max_iterations` | `6` | Max tool-calling iterations per run |
+| `tools` | `templates`, `kb`, `escalate` | Harness tool packages (`submit_reply` always mounted) |
+| `system_prompt_suffix` | `""` | Business instructions appended to system prompt |
+| `gate.max_retries` | `2` | Hard-gate failure restarts (excludes first run) |
+| `gate.require_evidence` | `true` | `submit_reply` must carry evidence from this turn |
+
+### intercept (rule layer)
+
+| Key | Description |
+|-----|-------------|
+| `blacklist` | Blocked terms |
+| `whitelist` | Allowed terms (when used) |
+| `to_human_patterns` | Match → escalate to human (rules beat LLM) |
+
+### rag / guard / conversation (group overrides)
+
+Same keys as global `rag`, `guard`, and `conversation` sections — group values win on merge.
+
+## HTTP API (group config)
+
+S1 adds read/write of the **group policy** object (not global `llm` / `embedding` secrets):
+
+```
+GET  /v1/group/config?group_id=<id>  → { "config": GroupConfig }
+PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfig }
+```
+
+| Behavior | S1 (preview) |
+|----------|----------------|
+| `PUT` persistence | In-process cache only — **restart loses changes** ([#17](https://github.com/starcloud530/open-themis/issues/17) for disk write-back) |
+| Secrets | **Not** exposed — no `llm.api_key` / `embedding.api_key` in `GroupConfig` |
+| Auth | Open in S1; locked down in [#19](https://github.com/starcloud530/open-themis/issues/19) |
+| UI | Settings page: connection today; group policy editor via [#15](https://github.com/starcloud530/open-themis/issues/15) |
+
+On startup, the server still loads `assets/{groupId}/config.yaml` from disk; `PUT` overlays the in-memory resolver until process exit.
 
 ## Docker Compose
 
@@ -92,5 +149,7 @@ See [self-hosting.md](./self-hosting.md).
 
 ## Related docs
 
+- [apps/web/README.md](../../apps/web/README.md) — playground / ops console (preview)
 - [concepts/architecture.md](../concepts/architecture.md) — how config drives flow
 - [concepts/multi-kb-isolation.md](../concepts/multi-kb-isolation.md) — multi `group_id` asset layout
+- Epic [#14](https://github.com/starcloud530/open-themis/issues/14) — S1 web / config preview track

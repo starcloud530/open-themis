@@ -80,6 +80,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@hono/node-server':
+        specifier: ^1.13.0
+        version: 1.19.15(hono@4.12.32)
       '@themis/channel':
         specifier: workspace:*
         version: link:../../packages/channel
@@ -98,9 +101,6 @@ importers:
       '@themis/runtime':
         specifier: workspace:*
         version: link:../runtime
-      '@hono/node-server':
-        specifier: ^1.13.0
-        version: 1.19.15(hono@4.12.32)
       hono:
         specifier: ^4.6.0
         version: 4.12.32
@@ -239,6 +239,9 @@ importers:
         specifier: ^3.24.0
         version: 3.25.76
     devDependencies:
+      '@themis/intercept':
+        specifier: workspace:*
+        version: link:../intercept
       '@themis/mocks':
         specifier: workspace:*
         version: link:../mocks
@@ -276,6 +279,10 @@ importers:
       zod:
         specifier: ^3.24.0
         version: 3.25.76
+    devDependencies:
+      '@themis/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/harness:
     dependencies:
@@ -306,6 +313,10 @@ importers:
       zod:
         specifier: ^3.24.0
         version: 3.25.76
+    devDependencies:
+      '@themis/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/memory:
     dependencies:
@@ -344,12 +355,12 @@ importers:
 
   packages/rag:
     dependencies:
-      '@themis/contracts':
-        specifier: workspace:*
-        version: link:../contracts
       '@ladybugdb/core':
         specifier: ^0.18.3
         version: 0.18.3
+      '@themis/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@zvec/zvec':
         specifier: ^0.6.0
         version: 0.6.0

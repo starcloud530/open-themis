@@ -1,4 +1,4 @@
-import type { ThemisConfig, Intercept, LlmClient } from "@themis/contracts";
+import type { GroupConfigResolver, Intercept, LlmClient } from "@themis/contracts";
 import { z } from "zod";
 
 const legalRiskPattern = /\b(?:lawsuit|lawyer|legal action|police)\b|律师|起诉|报警|法院/u;
@@ -13,22 +13,23 @@ function includesTerm(message: string, terms: string[]): string | undefined {
 }
 
 /** 首道输入闸：确定性规则优先，LLM 仅补充无法覆盖的表达。 */
-export function createIntercept(opts: {
-  config?: ThemisConfig;
-  llm?: LlmClient;
-  blacklist?: string[];
-  whitelist?: string[];
-}): Intercept {
-  const blacklist = ["[blocked]", ...(opts.blacklist ?? [])];
-  const whitelist = opts.whitelist ?? [];
+export function createIntercept(opts: { groupConfig: GroupConfigResolver; llm?: LlmClient }): Intercept {
+  const baseBlacklist = ["[blocked]"];
 
   return {
-    async check({ message }) {
+    async check({ groupId, message }) {
+      const group = opts.groupConfig(groupId);
+      const blacklist = [...baseBlacklist, ...group.intercept.blacklist];
+      const whitelist = group.intercept.whitelist;
+
       const blocked = includesTerm(message, blacklist);
       if (blocked) return { action: "block", reason: `blacklist:${blocked}` };
 
       const allowed = includesTerm(message, whitelist);
       if (allowed) return { action: "pass", reason: `whitelist:${allowed}` };
+
+      const toHuman = includesTerm(message, group.intercept.to_human_patterns);
+      if (toHuman) return { action: "to_human", reason: `to_human_pattern:${toHuman}` };
 
       if (legalRiskPattern.test(message)) return { action: "to_human", reason: "legal_risk" };
       if (!opts.llm) return { action: "pass" };

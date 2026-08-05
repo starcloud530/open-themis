@@ -27,7 +27,7 @@ docker compose up -d
 | 服务 | 端口 | 说明 |
 |------|------|------|
 | themis API | 8080 | `POST /api/v1/reply` |
-| web 管理台 | 3000 | `THEMIS_API_URL=http://themis:8080` |
+| web playground / 运维控制台（预览） | 3000 | `THEMIS_API_URL=http://themis:8080` — 非生产 IAM；见 [apps/web/README.md](../../../apps/web/README.md) |
 | postgres | 内部 | 元数据（Compose 默认） |
 | qdrant | 内部 | 向量检索（Compose 默认） |
 
