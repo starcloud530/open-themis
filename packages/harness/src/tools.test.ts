@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import type { QaTemplate, Rag, TemplateStore } from "@themis/contracts";
+import type { ToolContext } from "@themis/metis-core";
+import { createCollector } from "./collector.js";
+import { collectTools, type HarnessDeps } from "./tools.js";
+
+const templates: QaTemplate[] = [
+  {
+    family: "cancel_subscription",
+    group_id: "G-fixture-a",
+    questions: ["How to cancel subscription?", "How do I cancel subscription?"],
+    answers: ["Open Settings → Subscriptions (fixture)."],
+  },
+  {
+    family: "greeting",
+    group_id: "G-fixture-a",
+    questions: ["Hello / Hi"],
+    answers: ["Hello! How can I help you?"],
+  },
+];
+
+const templateStore: TemplateStore = {
+  async byGroup(groupId) {
+    return templates.filter((t) => t.group_id === groupId);
+  },
+  async upsert() {},
+};
+
+const rag: Rag = {
+  async retrieve({ query }) {
+    if (query.includes("vip")) {
+      return {
+        hits: [
+          {
+            doc_id: "d1",
+            chunk_id: "d1#0",
+            score: 0.8,
+            source: "vector",
+            content: "VIP users get 100 messages per day.",
+            group_id: "G-fixture-a",
+          },
+        ],
+      };
+    }
+    return { hits: [] };
+  },
+};
+
+function buildDeps(): HarnessDeps {
+  return {
+    groupId: "G-fixture-a",
+    templates: templateStore,
+    rag,
+    collector: createCollector(),
+    gate: { require_evidence: true },
+  };
+}
+
+const toolCtx = {} as ToolContext;
+
+function findTool(deps: HarnessDeps, name: string) {
+  const t = collectTools(["templates", "kb", "escalate"], deps).find((x) => x.name === name);
+  if (!t) throw new Error(`tool ${name} not found`);
+  return t;
+}
+
+describe("harness tools", () => {
+  it("search_templates 命中并登记 seen 证据", async () => {
+    const deps = buildDeps();
+    const t = findTool(deps, "search_templates");
+    const res = (await t.execute({ query: "how to cancel my subscription" }, toolCtx)) as {
+      status: string;
+      data: Array<{ family: string }>;
+    };
+    expect(res.status).toBe("OK");
+    expect(res.data[0]?.family).toBe("cancel_subscription");
+    expect(deps.collector.seenTemplateFamilies.has("cancel_subscription")).toBe(true);
+  });
+
+  it("search_kb 无结果时提示换路", async () => {
+    const deps = buildDeps();
+    const t = findTool(deps, "search_kb");
+    const res = (await t.execute({ query: "unrelated topic" }, toolCtx)) as {
+      status: string;
+      data: unknown[];
+      hint?: string;
+    };
+    expect(res.status).toBe("OK");
+    expect(res.data).toEqual([]);
+    expect(res.hint).toContain("escalate");
+  });
+
+  it("submit_reply 拒绝空证据与编造证据", async () => {
+    const deps = buildDeps();
+    const t = findTool(deps, "submit_reply");
+    const empty = (await t.execute({ reply: "hi", evidence: [] }, toolCtx)) as { status: string };
+    expect(empty.status).toBe("REJECTED");
+
+    const forged = (await t.execute(
+      { reply: "hi", evidence: [{ kind: "template", id: "not_seen" }] },
+      toolCtx,
+    )) as { status: string };
+    expect(forged.status).toBe("REJECTED");
+    expect(deps.collector.state.submitted).toBe(false);
+  });
+
+  it("submit_reply 接受本轮检索过的证据并写入 GateState", async () => {
+    const deps = buildDeps();
+    await findTool(deps, "search_templates").execute({ query: "cancel subscription" }, toolCtx);
+    const res = (await findTool(deps, "submit_reply").execute(
+      {
+        reply: "You can cancel here: ...",
+        evidence: [{ kind: "template", id: "cancel_subscription" }],
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(res.status).toBe("OK");
+    expect(deps.collector.state.submitted).toBe(true);
+    expect(deps.collector.state.evidence[0]?.id).toBe("cancel_subscription");
+  });
+
+  it("quote 必须是本轮召回内容的逐字摘录：改写/伪造被拒，原文通过", async () => {
+    const deps = buildDeps();
+    await findTool(deps, "search_templates").execute({ query: "cancel subscription" }, toolCtx);
+    const submit = findTool(deps, "submit_reply");
+
+    // 改写过的 quote（非逐字）→ REJECTED，submitted 不翻 true
+    const paraphrased = (await submit.execute(
+      {
+        reply: "Cancel here.",
+        evidence: [
+          { kind: "template", id: "cancel_subscription", quote: "Just open Google Play and cancel it" },
+        ],
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(paraphrased.status).toBe("REJECTED");
+    expect(deps.collector.state.submitted).toBe(false);
+
+    // 逐字摘录（大小写/空白差异容忍）→ OK
+    const verbatim = (await submit.execute(
+      {
+        reply: "Cancel here.",
+        evidence: [
+          {
+            kind: "template",
+            id: "cancel_subscription",
+            quote: "open Settings → Subscriptions",
+          },
+        ],
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(verbatim.status).toBe("OK");
+    expect(deps.collector.state.submitted).toBe(true);
+    expect(deps.collector.state.evidence[0]?.quote).toBeDefined();
+  });
+
+  it("escalate_to_human 写入 GateState", async () => {
+    const deps = buildDeps();
+    const res = (await findTool(deps, "escalate_to_human").execute(
+      { reason: "out_of_scope" },
+      toolCtx,
+    )) as { status: string };
+    expect(res.status).toBe("OK");
+    expect(deps.collector.state.escalated?.reason).toBe("out_of_scope");
+  });
+
+  it("未知工具包报错", () => {
+    expect(() => collectTools(["nope"], buildDeps())).toThrow(/unknown tool package/);
+  });
+});

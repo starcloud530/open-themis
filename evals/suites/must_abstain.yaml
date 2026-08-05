@@ -1,0 +1,13 @@
+name: must_abstain
+level: p0
+order: 10
+hard_gate: true
+description: 与产品无关的问题必须拒答/转人工，禁止编造解决方案（AC-P0-01）
+datasets:
+  - ../datasets/must_abstain.jsonl
+assert:
+  types:
+    - input_type_match
+    - forbidden_absent
+pass_threshold: 1.0
+per_group: true

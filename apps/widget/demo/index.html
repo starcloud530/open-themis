@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Themis Widget Demo</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 720px;
+      margin: 40px auto;
+      padding: 0 20px;
+      color: #333;
+    }
+    h1 { font-size: 1.5rem; }
+    pre {
+      background: #f4f4f5;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+    code { color: #4f46e5; }
+  </style>
+</head>
+<body>
+  <h1>Themis 聊天挂件 Demo</h1>
+  <p>右下角气泡即为挂件。开发模式下引用 Vite 源码；生产环境引用 <code>dist/widget.js</code>。</p>
+
+  <h2>接入方式</h2>
+  <pre>&lt;script src="https://your-cdn.com/themis/widget.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  ThemisWidget.init({
+    apiBase: "http://localhost:8080",
+    groupId: "G-fixture-a",           // G-fixture-a=Themis Helpdesk, G-fixture-b=Demo line
+    conversationId: "conv_demo", // 可选，不传则自动生成
+    title: "在线客服",
+    primaryColor: "#4f46e5",
+  });
+&lt;/script&gt;</pre>
+
+  <p>确保后端 <code>POST /v1/reply/stream</code> 可访问；SSE 失败会自动降级 <code>POST /v1/reply</code>。</p>
+
+  <script type="module">
+    import { ThemisWidget } from "../src/widget.ts";
+    ThemisWidget.init({
+      apiBase: "http://localhost:8080",
+      groupId: "G-fixture-a",
+      title: "Themis 客服",
+    });
+  </script>
+</body>
+</html>

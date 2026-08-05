@@ -1,0 +1,15 @@
+{
+  "name": "@themis/mocks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@themis/agent": "workspace:*",
+    "@themis/contracts": "workspace:*",
+    "@themis/memory": "workspace:*",
+    "@themis/metis-core": "workspace:*"
+  }
+}

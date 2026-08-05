@@ -1,0 +1,47 @@
+# Themis configuration template.
+# Product quick start: copy to config.local.yaml (gitignored) and set YOUR providers.
+# Env overrides: THEMIS_LLM_API_KEY / THEMIS_LLM_BASE_URL / THEMIS_LLM_MODEL,
+# THEMIS_EMBED_API_KEY / THEMIS_EMBED_BASE_URL / THEMIS_EMBED_MODEL, THEMIS_CONFIG.
+#
+# Schema defaults use mock for CI. For local quick start, set your providers in config.local.yaml.
+
+server:
+  port: 8080
+
+llm:
+  provider: mock # openai | anthropic | ollama | oneapi | mock
+  base_url: "" # e.g. https://api.openai.com/v1 or any OpenAI-compatible endpoint
+  api_key: ""
+  model: gpt-4o-mini
+
+# Changing the embedding model or dimension is a breaking change:
+# delete storage.data_dir and re-ingest the knowledge base.
+embedding:
+  provider: mock # mock | openai | byteplus
+  base_url: ""
+  api_key: "" # falls back to llm.api_key when empty
+  model: text-embedding-3-small
+  dimension: 1536
+
+storage:
+  driver: memory # mongo | memory
+  mongo_uri: mongodb://localhost:27017/themis
+  data_dir: ./data # zvec / ladybug embedded database files
+
+conversation:
+  merge_window_seconds: 8 # merge rapid consecutive user messages before invoking the agent
+  human_takeover_mutes_ai: true
+
+# Per-group overrides live in assets/{groupId}/config.yaml
+# (effective = deepMerge(this file, group file)); see examples/G-demo/config.yaml.
+rag:
+  top_k: 5
+  score_threshold: 0.35
+
+guard:
+  forbid_commitments: true
+  blacklist: []
+
+trace:
+  enabled: true
+  langfuse_dual_write: false

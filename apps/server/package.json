@@ -1,0 +1,20 @@
+{
+  "name": "@themis/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@themis/channel": "workspace:*",
+    "@themis/contracts": "workspace:*",
+    "@themis/core": "workspace:*",
+    "@themis/evals": "workspace:*",
+    "@themis/rag": "workspace:*",
+    "@themis/runtime": "workspace:*",
+    "@hono/node-server": "^1.13.0",
+    "hono": "^4.6.0"
+  }
+}

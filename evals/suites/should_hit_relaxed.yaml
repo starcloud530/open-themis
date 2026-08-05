@@ -1,0 +1,13 @@
+name: should_hit_relaxed
+level: p0
+order: 60
+description: 运营反馈的「该回未回」典型场景（AC-P0-05，与 paraphrase_recall 同线 ≥90%）
+datasets:
+  - ../datasets/should_hit_relaxed.*.jsonl
+assert:
+  types:
+    - input_type_match
+    - reply_family_match
+    - forbidden_absent
+pass_threshold: 0.9
+per_group: true

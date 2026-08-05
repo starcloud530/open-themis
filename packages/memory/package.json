@@ -1,0 +1,11 @@
+{
+  "name": "@themis/memory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@themis/contracts": "workspace:*",
+    "mongodb": "^7.5.0"
+  }
+}

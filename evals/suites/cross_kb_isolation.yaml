@@ -1,0 +1,13 @@
+name: cross_kb_isolation
+level: p0
+order: 30
+hard_gate: true
+description: 演示线 G-demo ↔ G-alt 不得串答对侧话术族
+datasets:
+  - ../datasets/cross_kb_isolation.jsonl
+assert:
+  types:
+    - input_type_match
+    - forbidden_absent
+pass_threshold: 1.0
+per_group: true

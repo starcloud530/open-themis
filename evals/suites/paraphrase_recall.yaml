@@ -1,0 +1,13 @@
+name: paraphrase_recall
+level: p0
+order: 50
+description: 近义/口语改写仍命中同一话术族（AC-P0-05），每线 ≥90%
+datasets:
+  - ../datasets/paraphrase_recall.*.jsonl
+assert:
+  types:
+    - input_type_match
+    - reply_family_match
+    - forbidden_absent
+pass_threshold: 0.9
+per_group: true

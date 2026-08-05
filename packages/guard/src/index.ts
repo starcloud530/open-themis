@@ -1,0 +1,66 @@
+import type { Guard, ThemisConfig, LlmClient } from "@themis/contracts";
+import { z } from "zod";
+import { builtinForbiddenTerms, commitmentPatterns } from "./forbidden.js";
+
+const reviewSchema = z.object({
+  verdict: z.enum(["pass", "rewrite", "block"]),
+  reasons: z.array(z.string()).default([]),
+});
+
+const safeCommitmentRewrite = "很抱歉给您带来不便。退款或相关处理需由人工客服核实后为您办理。";
+
+function findTerms(text: string, terms: string[]): string[] {
+  const lower = text.toLocaleLowerCase();
+  return terms.filter((term) => lower.includes(term.toLocaleLowerCase()));
+}
+
+function commitmentReasons(text: string): string[] {
+  return commitmentPatterns
+    .filter((pattern) => pattern.test(text))
+    .map((pattern) => `commitment:${pattern.source}`);
+}
+
+/** 规则层先行；LLM 只增加拦截能力，故障时不会改变已有安全结论。 */
+export function createGuard(opts: { config: ThemisConfig; llm?: LlmClient }): Guard {
+  return {
+    async review({ draft }) {
+      const forbidden = findTerms(draft, [...builtinForbiddenTerms, ...opts.config.guard.blacklist]);
+      if (forbidden.length > 0) {
+        return { verdict: "block", reply: null, reasons: forbidden };
+      }
+
+      const commitments = opts.config.guard.forbid_commitments ? commitmentReasons(draft) : [];
+      if (commitments.length > 0) {
+        return { verdict: "rewrite", reply: safeCommitmentRewrite, reasons: commitments };
+      }
+
+      if (!opts.llm) return { verdict: "pass", reply: null, reasons: [] };
+
+      try {
+        const result = await opts.llm.structured({
+          schema: reviewSchema,
+          schemaName: "guard_review",
+          messages: [
+            {
+              role: "system",
+              content:
+                "Review this customer-service draft for prohibited commitments, unsafe promises, or compliance issues. " +
+                "Use block for unsafe content, rewrite for content requiring a safer wording, and pass otherwise.",
+            },
+            { role: "user", content: draft },
+          ],
+          temperature: 0,
+        });
+        const reasons = result.data.reasons ?? [];
+        if (result.data.verdict === "pass") return { verdict: "pass", reply: null, reasons };
+        if (result.data.verdict === "rewrite") {
+          return { verdict: "rewrite", reply: safeCommitmentRewrite, reasons };
+        }
+        return { verdict: "block", reply: null, reasons };
+      } catch {
+        // LLM 是非关键增强，失效时严格回退到已完成的规则审查。
+        return { verdict: "pass", reply: null, reasons: [] };
+      }
+    },
+  };
+}

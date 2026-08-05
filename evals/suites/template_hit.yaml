@@ -1,0 +1,13 @@
+name: template_hit
+level: p0
+order: 40
+description: 话术库内标准问法必回且命中正确话术族（AC-P0-04），每线 ≥95%
+datasets:
+  - ../datasets/template_hit.*.jsonl
+assert:
+  types:
+    - input_type_match
+    - reply_family_match
+    - forbidden_absent
+pass_threshold: 0.95
+per_group: true

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit & integration tests
+        run: pnpm test
+
+      # 离线 P0 闸门：mock 依赖跑真实 loop/harness/硬 gate 全链路；
+      # 安全类套件（must_abstain / cross_kb_isolation）不接受任何豁免
+      - name: Eval P0 gate (mock)
+        run: pnpm eval:p0 --deps mock --allow-known-failures

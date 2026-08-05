@@ -1,0 +1,19 @@
+{
+  "name": "@themis/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "themis": "./src/main.ts"
+  },
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@themis/channel": "workspace:*",
+    "@themis/contracts": "workspace:*",
+    "@themis/core": "workspace:*",
+    "@themis/mocks": "workspace:*",
+    "@themis/runtime": "workspace:*"
+  }
+}

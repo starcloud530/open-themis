@@ -1,0 +1,11 @@
+{
+  "name": "@themis/ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@themis/contracts": "workspace:*",
+    "zod": "^3.24.0"
+  }
+}

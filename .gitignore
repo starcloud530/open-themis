@@ -1,0 +1,30 @@
+# dependencies / build
+node_modules/
+dist/
+coverage/
+.next/
+*.tsbuildinfo
+
+# secrets & local config（config.example.yaml 是入库模板）
+.env
+config.yaml
+config.local.yaml
+
+# Local business assets (seed via pnpm demo:setup). Committed demos: examples/G-themis, examples/G-demo
+assets/
+
+# 运行期数据与评测产物
+data/
+*.lbug
+evals/reports/
+
+# 竞品/参考仓库快照与本地工作区（研究材料，不入库）
+github/
+.workspace/
+
+# 内部工业评测目录名占位（已迁 archive，防止误加回）
+benchmark/
+
+# misc
+.DS_Store
+.metis/

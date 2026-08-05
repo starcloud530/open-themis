@@ -1,0 +1,22 @@
+{
+  "name": "@themis/evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "p0": "tsx src/runner/main.ts --suites p0",
+    "p0:mock": "tsx src/runner/main.ts --suites p0 --deps mock --allow-known-failures",
+    "eval": "tsx src/runner/main.ts --suites all",
+    "import-seed": "tsx src/scripts/import-seed.ts"
+  },
+  "dependencies": {
+    "@themis/benchmarker": "workspace:*",
+    "@themis/contracts": "workspace:*",
+    "@themis/core": "workspace:*",
+    "@themis/mocks": "workspace:*",
+    "@themis/runtime": "workspace:*",
+    "yaml": "^2.6.0",
+    "zod": "^3.24.0"
+  }
+}

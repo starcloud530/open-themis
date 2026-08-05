@@ -1,0 +1,15 @@
+{
+  "name": "@themis/rag",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@themis/contracts": "workspace:*",
+    "@ladybugdb/core": "^0.18.3",
+    "@zvec/zvec": "^0.6.0"
+  },
+  "devDependencies": {
+    "@themis/mocks": "workspace:*"
+  }
+}

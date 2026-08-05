@@ -1,0 +1,23 @@
+{
+  "name": "@themis/runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@themis/agent": "workspace:*",
+    "@themis/ai": "workspace:*",
+    "@themis/contracts": "workspace:*",
+    "@themis/core": "workspace:*",
+    "@themis/guard": "workspace:*",
+    "@themis/intent-router": "workspace:*",
+    "@themis/intercept": "workspace:*",
+    "@themis/memory": "workspace:*",
+    "@themis/mocks": "workspace:*",
+    "@themis/rag": "workspace:*",
+    "@themis/store": "workspace:*",
+    "@themis/trace-record": "workspace:*"
+  }
+}

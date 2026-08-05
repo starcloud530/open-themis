@@ -1,0 +1,1 @@
+{"id":"G-demo__relax__thanks","suite":"should_hit_relaxed","group_id":"G-demo","query":"thx","expect":{"input_type_in":[0],"reply_family":"thanks","gold_answers_any":["Glad to help you!"]},"notes":"relaxed thanks","source":"synthetic","product":"Demo","category":"thanks"}

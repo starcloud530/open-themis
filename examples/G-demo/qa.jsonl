@@ -1,0 +1,5 @@
+{"question": "Hello / Hi", "type": "greeting", "answer": ["Hello, how can I help you?"]}
+{"question": "Thank you / Thanks", "type": "thanks", "answer": ["Glad to help you!"]}
+{"question": "How to cancel subscription? / I want to cancel my subscription", "type": "cancel_subscription", "answer": ["Android: open Google Play → Subscriptions and cancel there. iOS: open App Store → your avatar → Subscriptions and cancel there."]}
+{"question": "Image message only, no text description", "type": "meaningless_image", "answer": ["Hello, how can I help you? Please describe your question in text."]}
+{"question": "Can I get a refund?", "type": "refund", "answer": ["Refunds are handled by the app store where you purchased. We cannot promise a refund here, but a human agent can review your case."]}

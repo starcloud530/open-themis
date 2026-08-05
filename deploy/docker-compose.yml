@@ -1,0 +1,38 @@
+# Themis full stack. See deploy/README.md.
+# NOTE: scaffold placeholder — image names take effect after first release.
+
+services:
+  themis:
+    image: ghcr.io/TODO-org/themis:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+    depends_on:
+      - postgres
+      - qdrant
+
+  web:
+    image: ghcr.io/TODO-org/themis-web:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - THEMIS_API_URL=http://themis:8080
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=themis
+      - POSTGRES_PASSWORD=themis
+      - POSTGRES_DB=themis
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    volumes:
+      - qdrantdata:/qdrant/storage
+
+volumes:
+  pgdata:
+  qdrantdata:

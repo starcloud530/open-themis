@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Themis">
+  <title>Themis</title>
+  <!-- Mark: pillar + balance  order / hard gate / evidence -->
+  <defs>
+    <linearGradient id="pillar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#0b1220"/>
+  <!-- beam -->
+  <rect x="22" y="48" width="84" height="8" rx="4" fill="#e2e8f0"/>
+  <!-- fulcrum / pillar -->
+  <rect x="58" y="40" width="12" height="58" rx="3" fill="url(#pillar)"/>
+  <rect x="48" y="96" width="32" height="8" rx="3" fill="#334155"/>
+  <!-- left pan -->
+  <line x1="34" y1="52" x2="34" y2="72" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M20 72h28l-4 10H24l-4-10z" fill="#f59e0b"/>
+  <!-- right pan -->
+  <line x1="94" y1="52" x2="94" y2="72" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M80 72h28l-4 10H84l-4-10z" fill="#38bdf8"/>
+  <!-- gate notch on pillar (pass / block) -->
+  <rect x="61" y="62" width="6" height="10" rx="1" fill="#f8fafc"/>
+</svg>

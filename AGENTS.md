@@ -1,0 +1,62 @@
+# AGENTS.md — Repository guide for AI coding assistants
+
+> One-page map: where to edit, what to avoid, what gates apply.
+
+[简体中文](./docs/zh-CN/AGENTS.md)
+
+## Repository map (public tree)
+
+| Path | Role |
+|------|------|
+| `packages/` | Libraries: `contracts` (schemas), `core` (`runReply` outer flow), `agent` (CS node + hard gate), `metis-core` / `metis-protocol`, `harness`, `rag`, `guard`, `channel`, `store`, `mocks`, … |
+| `apps/` | `server` (HTTP API), `cli`, `web`, `widget`, `runtime` (dependency wiring) |
+| `evals/` | P0 suites, datasets, runner — same source as CI gate |
+| `examples/` | Sanitized demos (`G-demo`); copy to `assets/` for local use |
+| `deploy/` | `docker-compose` |
+| `docs/` | User docs and architecture |
+
+**Not committed:** `assets/` (local business lines), `config.local.yaml`, secrets, `evals/reports/`, `benchmark/`.  
+**Moved out:** third-party clones, real business assets, internal industrial evals — see [docs/INTERNAL.md](./docs/INTERNAL.md).
+
+## Architecture (trust the code)
+
+- **Main path:** `packages/core/src/flow.ts` → `runReply` — intercept → (optional) translate → memory → **CS agent node** (inner metis tool loop + **hard gate retries**) → finish.
+- **Do not** document Answerability Gate or a standalone workflow DSL as the main path; outer flow is deterministic, inner layer is agent + hard gate.
+- **Evidence:** `submit_reply` must attach evidence from this turn’s tool returns; harness collector validates — do not bypass.
+- **`input_type`:** `0` auto-reply · `1` escalate · `2` escalate + AI suggestion (KB evidence).
+- Group config: `assets/{groupId}/config.yaml` deep-merges onto global config.
+
+## CI three gates (do not weaken P0)
+
+`.github/workflows/ci.yml` and local pre-PR:
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm eval:p0 --deps mock --allow-known-failures
+```
+
+- **Never** lower P0 thresholds or drop assertions to pass tests; safety suites (`must_abstain`, `cross_kb_isolation`) accept no waivers.
+- No separate `eval-gate.yml`; the eval gate is the Eval P0 step in `ci.yml`.
+
+## Doc entry points
+
+- User home: [README.md](./README.md)
+- Doc index: [docs/README.md](./docs/README.md)
+- Contributing: [CONTRIBUTING.md](./CONTRIBUTING.md)
+
+When changing user-visible behavior, update `docs/` (see docs/README.md conventions).
+
+## Habits when editing code
+
+1. Contracts first: `packages/contracts` types and Zod schemas.
+2. Tests for new behavior: vitest for units; eval cases when reply quality / safety changes.
+3. Token usage from provider reports only — no local estimates.
+4. Do not commit real `assets/` or secrets in demos / PRs.
+
+## Brand / binary assets (do not bloat git)
+
+- Prefer **SVG** in README (`brand/logo.svg`). Keep raster only when GitHub UI requires upload.
+- Any new `brand/*.{png,jpg,webp}` must be **≤ 20 KB per file** before `git add` (quantize / resize; social ~1280×640 JPEG OK).
+- **Never** commit multi‑MB AI-exported PNGs. If already pushed, **rewrite history** (orphan single commit or `git filter-repo`) + force-push — do **not** delete/recreate the GitHub repo just to shrink blobs.
+- Document uploads for maintainers in [`brand/README.md`](./brand/README.md); Social preview / profile avatar are set in GitHub Settings (API cannot always set them).
