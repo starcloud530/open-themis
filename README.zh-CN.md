@@ -14,7 +14,7 @@
 [![Node](https://img.shields.io/badge/Node-%3E%3D22-green.svg)](https://nodejs.org)
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-lightgrey)](./.github/workflows/ci.yml)
 
-[![文档](https://img.shields.io/badge/%E6%96%87%E6%A1%A3-starcloud530.github.io-0A7EA4?logo=readthedocs&logoColor=white)](https://starcloud530.github.io/open-themis/)
+[📖 文档](https://starcloud530.github.io/open-themis/)
 
 每条回复必须携带证据、通过硬 gate、跑通 P0 评测套件——「不知则不回」是可验证的，不是口号。
 
