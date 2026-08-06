@@ -22,7 +22,8 @@ import { cn, formatDuration } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
+import { MenuSelect } from "@/components/ui/menu-select";
 import { PipelineTimeline } from "@/components/shared/pipeline-timeline";
 import type { DatasetPrefill } from "./dataset-tab";
 
@@ -223,21 +224,21 @@ export function PlaygroundTab({
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Languages className="h-3.5 w-3.5" />
-              {t("kb.playground.replyLanguage")}
-              <Select
-                className="h-8 w-[160px] text-xs"
-                value={languageCode}
-                onChange={(e) => setLanguageCode(e.target.value)}
-              >
-                {LANGUAGE_OPTION_KEYS.map((o) => (
-                  <option key={o.value || "auto"} value={o.value}>
-                    {t(o.key)}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <MenuSelect
+              value={languageCode}
+              onChange={setLanguageCode}
+              ariaLabel={t("kb.playground.replyLanguage")}
+              label={
+                <>
+                  <Languages className="h-3.5 w-3.5" />
+                  {t("kb.playground.replyLanguage")}
+                </>
+              }
+              options={LANGUAGE_OPTION_KEYS.map((o) => ({
+                value: o.value,
+                label: t(o.key),
+              }))}
+            />
             <p className="text-xs text-muted-foreground">{t("kb.playground.traceHint")}</p>
           </div>
           <Textarea
