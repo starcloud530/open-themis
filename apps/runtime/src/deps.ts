@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type {
   GroupConfigResolver,
@@ -30,11 +30,22 @@ import {
 } from "@themis/trace-record";
 import { seedQaTemplates } from "./qa.js";
 
+/** True for real directories and symlinks that resolve to directories (private mounts). */
+function isGroupDirectory(assetsDir: string, name: string, dirent: { isDirectory(): boolean }): boolean {
+  if (name.startsWith(".") || name.startsWith("_")) return false;
+  if (dirent.isDirectory()) return true;
+  try {
+    return statSync(join(assetsDir, name)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /** Discover group folders under assetsDir (e.g. G-themis). Default dogfood line when empty. */
 export function discoverAssetGroups(assetsDir?: string): string[] {
   if (!assetsDir || !existsSync(assetsDir)) return ["G-themis"];
   const found = readdirSync(assetsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && !d.name.startsWith(".") && !d.name.startsWith("_"))
+    .filter((d) => isGroupDirectory(assetsDir, d.name, d))
     .map((d) => d.name)
     .sort();
   return found.length > 0 ? found : ["G-themis"];

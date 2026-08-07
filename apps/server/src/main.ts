@@ -2,13 +2,18 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { loadConfig } from "@themis/core";
-import { buildRealDeps, discoverAssetGroups, seedDemoKb } from "@themis/runtime";
+import {
+  buildRealDeps,
+  discoverAssetGroups,
+  resolveAssetsDir,
+  seedDemoKb,
+} from "@themis/runtime";
 import { suitesDir } from "@themis/evals";
 import { createApp } from "./app.js";
 
 const workspaceRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const config = loadConfig(undefined, workspaceRoot);
-const assetsDir = join(workspaceRoot, "assets");
+const assetsDir = resolveAssetsDir(workspaceRoot);
 const runtime = await buildRealDeps(config, { assetsDir });
 await seedDemoKb(runtime.kbPipeline, runtime.store, assetsDir);
 

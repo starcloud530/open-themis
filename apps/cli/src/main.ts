@@ -1,10 +1,9 @@
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
-import { join } from "node:path";
 import { createNdjsonWriter } from "@themis/channel";
 import { loadConfig, runReply } from "@themis/core";
 import { buildMockDeps } from "@themis/mocks";
-import { buildRealDeps } from "@themis/runtime";
+import { buildRealDeps, resolveAssetsDir } from "@themis/runtime";
 
 /**
  * themis CLI：与服务共用同一套 core，NDJSON 事件流输出到 stdout。
@@ -46,7 +45,7 @@ const config = loadConfig(values.config, workspaceRoot);
 
 const runtime = values.mock
   ? null
-  : await buildRealDeps(config, { assetsDir: join(workspaceRoot, "assets") });
+  : await buildRealDeps(config, { assetsDir: resolveAssetsDir(workspaceRoot) });
 const deps = runtime?.deps ?? buildMockDeps(config);
 
 await runReply(

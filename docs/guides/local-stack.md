@@ -97,6 +97,28 @@ Env overrides: `THEMIS_LLM_API_KEY`, `THEMIS_LLM_BASE_URL`, `THEMIS_LLM_MODEL`, 
 
 Changing embedding model or dimension: delete `storage.data_dir` and re-ingest.
 
+## Private business assets (`THEMIS_ASSETS_DIR`)
+
+The public repo only ships **demo** lines under `examples/` (e.g. `G-themis`, `G-demo`). Internal or partner business assets must stay **outside** the public Git history.
+
+| Setting | Assets root |
+|---------|-------------|
+| unset (default) | `{repo}/assets` — same as today; gitignored; CI/clone need nothing else |
+| `THEMIS_ASSETS_DIR=/path/to/private-assets` | That directory is the assets root for discovery, group `config.yaml`, `qa.jsonl`, and `kb/` |
+
+Layout is unchanged: `{assetsDir}/{groupId}/{config.yaml,qa.jsonl,kb/}`.
+
+```bash
+# Point the API (and CLI / evals) at a directory outside the clone
+export THEMIS_ASSETS_DIR=/path/to/your-private-assets
+pnpm dev
+# GET /v1/groups and the playground group switcher list folders under that root
+```
+
+**Discipline:** never add private `qa.jsonl` / KB / group YAML to a public PR. Prefer a path **outside** the repo (or keep using the gitignored `{repo}/assets` only for local throwaways). Do not commit business content from overlay mounts.
+
+Server, CLI, and real-deps evals share `resolveAssetsDir()` — one env, one root.
+
 ## CI-only mock (not try-it)
 
 ```bash

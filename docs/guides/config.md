@@ -12,7 +12,9 @@ Themis config is `config.example.yaml` at repo root deep-merged with per-group `
 cp config.example.yaml config.local.yaml
 ```
 
-Or environment variables: `THEMIS_CONFIG`, `THEMIS_LLM_API_KEY`, `THEMIS_LLM_BASE_URL`, `THEMIS_LLM_MODEL`, `THEMIS_WEB_TOKEN`, …
+Or environment variables: `THEMIS_CONFIG`, `THEMIS_LLM_API_KEY`, `THEMIS_LLM_BASE_URL`, `THEMIS_LLM_MODEL`, `THEMIS_WEB_TOKEN`, `THEMIS_ASSETS_DIR`, …
+
+`THEMIS_ASSETS_DIR` overrides the assets root (default `{repo}/assets`) for group discovery, group YAML, QA templates, and KB seed. Use a path **outside** the public clone for private business lines — see [local-stack.md](./local-stack.md#private-business-assets-themis_assets_dir).
 
 Schema defaults stay **mock** so CI needs no keys. Product quick start (`pnpm demo`) requires real `llm` + `embedding` providers in `config.local.yaml`.
 

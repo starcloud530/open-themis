@@ -12,7 +12,9 @@ Themis 配置由仓库根 `config.example.yaml` 与每组 `assets/{groupId}/conf
 cp config.example.yaml config.local.yaml
 ```
 
-或通过环境变量：`THEMIS_CONFIG`、`THEMIS_LLM_API_KEY`、`THEMIS_LLM_BASE_URL`、`THEMIS_LLM_MODEL`、`THEMIS_WEB_TOKEN` 等。
+或通过环境变量：`THEMIS_CONFIG`、`THEMIS_LLM_API_KEY`、`THEMIS_LLM_BASE_URL`、`THEMIS_LLM_MODEL`、`THEMIS_WEB_TOKEN`、`THEMIS_ASSETS_DIR` 等。
+
+`THEMIS_ASSETS_DIR` 可覆盖资产根目录（默认 `{仓库根}/assets`），用于业务线发现、组 YAML、话术库与 KB 种子。私有业务线请指向公开 clone **之外** 的路径——见 [local-stack.md](./local-stack.md#私有业务资产themis_assets_dir)。
 
 默认 **mock** provider，零外部依赖即可跑通 CLI 与 mock P0。产品快速开始（`pnpm demo`）须在 `config.local.yaml` 配置真实 `llm` + `embedding`。
 

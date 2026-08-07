@@ -81,6 +81,28 @@ storage:
 
 更换 embedding 模型或维度：删除 `storage.data_dir` 后重新入库。
 
+## 私有业务资产（`THEMIS_ASSETS_DIR`）
+
+公开仓只保留 `examples/` 下的**演示**业务线（如 `G-themis`、`G-demo`）。内部/合作方业务资产必须留在公开 Git 历史之外。
+
+| 设置 | 资产根目录 |
+|------|------------|
+| 未设置（默认） | `{仓库根}/assets` — 与现行为一致；已 gitignore；CI/裸 clone 无额外依赖 |
+| `THEMIS_ASSETS_DIR=/path/to/private-assets` | 该目录作为资产根：业务线发现、组 `config.yaml`、`qa.jsonl`、`kb/` |
+
+布局不变：`{assetsDir}/{groupId}/{config.yaml,qa.jsonl,kb/}`。
+
+```bash
+# 让 API（以及 CLI / 评测）指向仓库外的目录
+export THEMIS_ASSETS_DIR=/path/to/your-private-assets
+pnpm dev
+# GET /v1/groups 与 playground 业务线切换器会列出该根下的子目录
+```
+
+**纪律：** 私有 `qa.jsonl` / KB / 组 YAML **永不**进入公开 PR。优先把目录放在仓库**外面**（或仅用已 gitignore 的 `{仓库根}/assets` 做本地临时文件）。不要把挂载目录里的业务内容提交进公开仓。
+
+Server、CLI、真实依赖评测共用 `resolveAssetsDir()`——同一环境变量、同一根路径。
+
 ## 仅 CI 的 mock（不是 try-it）
 
 ```bash

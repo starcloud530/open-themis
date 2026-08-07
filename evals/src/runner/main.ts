@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { ThemisDeps } from "@themis/contracts";
 import { loadConfig } from "@themis/core";
 import { buildMockDeps } from "@themis/mocks";
-import { buildRealDeps } from "@themis/runtime";
+import { buildRealDeps, resolveAssetsDir } from "@themis/runtime";
 import { createJudge } from "@themis/benchmarker";
 import { runSuites } from "../executor.js";
 import { createTemplateCapabilityProbe } from "../gap.js";
@@ -117,15 +117,16 @@ async function buildDeps(kind: "real" | "mock"): Promise<BuiltDeps> {
       cleanup: async () => {},
     };
   }
-  const assetsDir = join(packageRoot, "..", "assets");
+  const workspaceRoot = join(packageRoot, "..");
+  const assetsDir = resolveAssetsDir(workspaceRoot);
   const dataDir = mkdtempSync(join(tmpdir(), "themis-eval-"));
   // 读取真实配置（THEMIS_CONFIG > ./config.yaml > 默认），LLM 走 config；
   // 存储强制 memory + 临时目录，保证评测隔离、不污染 Mongo/线上 rag 数据。
   // 显式指向仓库根配置：runner cwd 是 evals/，相对路径解析会静默回退 mock
-  const rootLocal = join(packageRoot, "..", "config.local.yaml");
+  const rootLocal = join(workspaceRoot, "config.local.yaml");
   const configPath =
     process.env.THEMIS_CONFIG ??
-    (existsSync(rootLocal) ? rootLocal : join(packageRoot, "..", "config.yaml"));
+    (existsSync(rootLocal) ? rootLocal : join(workspaceRoot, "config.yaml"));
   const config = structuredClone(loadConfig(configPath));
   config.storage.driver = "memory";
   config.storage.data_dir = dataDir;
