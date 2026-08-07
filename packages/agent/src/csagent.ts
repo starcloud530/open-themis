@@ -13,6 +13,7 @@ import type {
   TemplateStore,
   TraceHandle,
   Usage,
+  VisionClient,
 } from "@themis/contracts";
 import type { MetisEvent } from "@themis/metis-protocol";
 import {
@@ -35,6 +36,8 @@ export interface CsAgentOptions {
   modelClient?: ModelClient;
   /** 可选：话术库语义检索 */
   embedClient?: EmbedClient;
+  /** Vision captioner for image2text tool; omit when vision is disabled */
+  vision?: VisionClient | null;
 }
 
 // Tool call order is model-chosen; the hard evidence gate is the safety lever.
@@ -100,6 +103,7 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
         collector,
         gate: { require_evidence: agentCfg.gate.require_evidence },
         embedClient: opts.embedClient,
+        vision: opts.vision,
       });
 
       const systemPrompt = agentCfg.system_prompt_suffix

@@ -106,7 +106,7 @@ Disabled components are skipped; traces record `skipped`.
 |-----|---------|-------------|
 | `model` | (global) | Optional per-group LLM model override |
 | `max_iterations` | `6` | Max tool-calling iterations per run |
-| `tools` | `templates`, `kb`, `escalate` | Harness tool packages (`submit_reply` always mounted) |
+| `tools` | `templates`, `kb`, `escalate` | Harness tool packages (`submit_reply` always mounted). Open-source `knownToolPackages()`: `templates`, `kb`, `escalate`, `image2text`. Unknown names throw by default; pass `collectTools(..., { strict: false })` to warn + skip. `image2text` needs an injected `VisionClient`; without it the tool returns an unavailable notice (no crash). |
 | `system_prompt_suffix` | `""` | Business instructions appended to system prompt |
 | `gate.max_retries` | `2` | Hard-gate failure restarts (excludes first run) |
 | `gate.require_evidence` | `true` | `submit_reply` must carry evidence from this turn |

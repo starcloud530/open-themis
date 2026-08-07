@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { QaTemplate, Rag, TemplateStore } from "@themis/contracts";
 import type { ToolContext } from "@themis/metis-core";
 import { createCollector } from "./collector.js";
-import { collectTools, type HarnessDeps } from "./tools.js";
+import { collectTools, knownToolPackages, type HarnessDeps } from "./tools.js";
 
 const templates: QaTemplate[] = [
   {
@@ -59,7 +59,7 @@ function buildDeps(): HarnessDeps {
 const toolCtx = {} as ToolContext;
 
 function findTool(deps: HarnessDeps, name: string) {
-  const t = collectTools(["templates", "kb", "escalate"], deps).find((x) => x.name === name);
+  const t = collectTools(["templates", "kb", "escalate", "image2text"], deps).find((x) => x.name === name);
   if (!t) throw new Error(`tool ${name} not found`);
   return t;
 }
@@ -211,5 +211,77 @@ describe("harness tools", () => {
 
   it("未知工具包报错", () => {
     expect(() => collectTools(["nope"], buildDeps())).toThrow(/unknown tool package/);
+  });
+
+  it("knownToolPackages 列出开源默认工具包（含 image2text）", () => {
+    expect(knownToolPackages()).toEqual(["templates", "kb", "escalate", "image2text"]);
+  });
+
+  it("strict:false 时未知工具包 warn + skip，不崩溃", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const tools = collectTools(["templates", "nope", "escalate"], buildDeps(), { strict: false });
+    expect(tools.map((t) => t.name)).toEqual([
+      "search_templates",
+      "escalate_to_human",
+      "submit_reply",
+    ]);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/unknown tool package "nope"/));
+    warn.mockRestore();
+  });
+
+  it("image2text 校验非 http URL", async () => {
+    const deps = buildDeps();
+    const t = findTool(deps, "image2text");
+    const res = (await t.execute({ image_url: "ftp://x" }, toolCtx)) as { status: string; message?: string };
+    expect(res.status).toBe("REJECTED");
+    expect(res.message).toMatch(/http/i);
+  });
+
+  it("image2text 无 vision 客户端时返回失败文案（OK）", async () => {
+    const deps = buildDeps();
+    const t = findTool(deps, "image2text");
+    const res = (await t.execute({ image_url: "https://cdn.example.com/a.png" }, toolCtx)) as {
+      status: string;
+      data: { description: string; ok: boolean };
+    };
+    expect(res.status).toBe("OK");
+    expect(res.data.ok).toBe(false);
+    expect(res.data.description).toContain("暂时无法使用图片描述");
+    expect(deps.collector.state.toolCalls.image2text).toBe(1);
+  });
+
+  it("image2text 成功返回描述；vision throw 仍 OK+失败文案", async () => {
+    const deps: HarnessDeps = {
+      ...buildDeps(),
+      vision: {
+        async describeImage() {
+          return { text: "Withdraw screen with red error text." };
+        },
+      },
+    };
+    const okRes = (await findTool(deps, "image2text").execute(
+      { image_url: "https://cdn.example.com/a.png" },
+      toolCtx,
+    )) as { status: string; data: { description: string; ok: boolean } };
+    expect(okRes.status).toBe("OK");
+    expect(okRes.data.ok).toBe(true);
+    expect(okRes.data.description).toContain("Withdraw screen");
+
+    const failDeps: HarnessDeps = {
+      ...buildDeps(),
+      vision: {
+        async describeImage() {
+          throw new Error("upstream 503");
+        },
+      },
+    };
+    const failRes = (await findTool(failDeps, "image2text").execute(
+      { image_url: "https://cdn.example.com/a.png" },
+      toolCtx,
+    )) as { status: string; data: { description: string; ok: boolean } };
+    expect(failRes.status).toBe("OK");
+    expect(failRes.data.ok).toBe(false);
+    expect(failRes.data.description).toContain("upstream 503");
+    expect(failRes.data.description).toContain("暂时无法使用图片描述");
   });
 });

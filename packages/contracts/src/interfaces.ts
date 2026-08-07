@@ -105,6 +105,23 @@ export interface LlmClient {
   }>;
 }
 
+/** Vision / VLM client used by the image2text harness tool (not the main CS LLM). */
+export interface VisionDescribeInput {
+  imageUrl: string;
+  /** Optional extra instruction; default is CS screenshot captioning. */
+  prompt?: string;
+}
+
+export interface VisionDescribeResult {
+  text: string;
+  usage?: Usage;
+  model?: string;
+}
+
+export interface VisionClient {
+  describeImage(input: VisionDescribeInput): Promise<VisionDescribeResult>;
+}
+
 // ---------------------------------------------------------------------------
 // intent-router
 // ---------------------------------------------------------------------------

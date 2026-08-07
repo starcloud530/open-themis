@@ -106,7 +106,7 @@ cp config.example.yaml config.local.yaml
 |----|------|------|
 | `model` | （全局） | 可选：组级 LLM 模型覆盖 |
 | `max_iterations` | `6` | 单次运行最大工具调用轮数 |
-| `tools` | `templates`, `kb`, `escalate` | Harness 工具包（`submit_reply` 恒挂载） |
+| `tools` | `templates`, `kb`, `escalate` | Harness 工具包（`submit_reply` 恒挂载）。开源 `knownToolPackages()`：`templates`、`kb`、`escalate`、`image2text`。未知包名默认抛错；`collectTools(..., { strict: false })` 可 warn + skip。`image2text` 需注入 `VisionClient`，缺省返回不可用文案（不崩溃）。 |
 | `system_prompt_suffix` | `""` | 追加到 system prompt 的业务说明 |
 | `gate.max_retries` | `2` | 硬 gate 失败后的重跑次数（不含首次） |
 | `gate.require_evidence` | `true` | `submit_reply` 须带本轮证据 |

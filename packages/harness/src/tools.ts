@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { tool, type MetisTool } from "@themis/metis-core";
-import { dispositionSchema, evidenceSchema, type EmbedClient, type Evidence, type Rag, type TemplateStore } from "@themis/contracts";
+import {
+  dispositionSchema,
+  evidenceSchema,
+  type EmbedClient,
+  type Evidence,
+  type Rag,
+  type TemplateStore,
+  type VisionClient,
+} from "@themis/contracts";
 import { tokenOverlapCoverage } from "@themis/text";
 import type { Collector } from "./collector.js";
 import { ok, rejected } from "./toolfail.js";
@@ -15,6 +23,33 @@ export interface HarnessDeps {
   gate: { require_evidence: boolean };
   /** 可选：话术库语义检索；缺省时仅用 token 重叠 */
   embedClient?: EmbedClient;
+  /** Vision captioner for image2text; null/undefined → tool returns unavailable text (passthrough) */
+  vision?: VisionClient | null;
+}
+
+/** collectTools 选项：未知工具包默认抛错；strict:false 时 warn + skip */
+export interface CollectToolsOptions {
+  /**
+   * When true (default), unknown `agent.tools` package names throw.
+   * When false, unknown packages are skipped with a console.warn (observable, non-fatal).
+   */
+  strict?: boolean;
+}
+
+const IMAGE2TEXT_UNAVAILABLE =
+  "当前工具异常，报错: vision client unavailable，暂时无法使用图片描述，请结合用户文字继续处理或 escalate_to_human。";
+
+function image2textFailureMessage(reason: string): string {
+  const short = reason.replace(/\s+/gu, " ").trim().slice(0, 180) || "unknown error";
+  return `当前工具异常，报错: ${short}，暂时无法使用图片描述，请结合用户文字继续处理或 escalate_to_human。`;
+}
+
+function safeUrlHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "(invalid-url)";
+  }
 }
 
 /** quote 原文比对前归一化：大小写与连续空白不算改动，其余必须逐字一致 */
@@ -115,6 +150,61 @@ function searchKbTool(deps: HarnessDeps): MetisTool {
   });
 }
 
+function image2textTool(deps: HarnessDeps): MetisTool {
+  return tool({
+    name: "image2text",
+    description:
+      "Describe an image at a public HTTPS URL using a vision model. " +
+      "Call this when the user message contains [Image: <url>] before searching templates. " +
+      "Returns a text description (or a failure notice — never invent image contents if it fails).",
+    schema: z.object({
+      image_url: z.string().describe("The image URL from [Image: ...] in the user message"),
+      hint: z
+        .string()
+        .optional()
+        .describe("Optional focus hint, e.g. 'error banner' or 'withdrawal screen'"),
+    }),
+    execute: async ({ image_url, hint }) => {
+      deps.collector.countToolCall("image2text");
+      const url = (image_url ?? "").trim();
+      if (!url) {
+        return rejected("image_url is required. Pass the URL from [Image: ...] in the user message.");
+      }
+      if (!/^https?:\/\//iu.test(url)) {
+        return rejected("image_url must be an http(s) URL.");
+      }
+
+      const host = safeUrlHost(url);
+      const started = Date.now();
+      if (!deps.vision) {
+        console.warn("[image2text] unavailable", { groupId: deps.groupId, host });
+        return ok({ description: IMAGE2TEXT_UNAVAILABLE, ok: false });
+      }
+
+      try {
+        const prompt = hint?.trim()
+          ? `Focus on: ${hint.trim()}. Describe this customer-support screenshot objectively in 2–5 English sentences.`
+          : undefined;
+        const result = await deps.vision.describeImage({ imageUrl: url, prompt });
+        const ms = Date.now() - started;
+        console.info("[image2text] ok", {
+          groupId: deps.groupId,
+          host,
+          ms,
+          model: result.model ?? null,
+          chars: result.text.length,
+        });
+        return ok({ description: result.text, ok: true });
+      } catch (err) {
+        const ms = Date.now() - started;
+        const reason = err instanceof Error ? err.message : String(err);
+        console.warn("[image2text] fail", { groupId: deps.groupId, host, ms, reason: reason.slice(0, 200) });
+        return ok({ description: image2textFailureMessage(reason), ok: false });
+      }
+    },
+  });
+}
+
 function escalateTool(deps: HarnessDeps): MetisTool {
   return tool({
     name: "escalate_to_human",
@@ -207,18 +297,36 @@ function submitReplyTool(deps: HarnessDeps): MetisTool {
   });
 }
 
-/** 工具包注册表：组配置 agent.tools 按名装配；submit_reply 恒定挂载（Run 的唯一合法出口之一） */
+/**
+ * 开源默认工具包注册表（`knownToolPackages()` 的来源）。
+ * 组配置 `agent.tools` 按名装配；`submit_reply` 恒定挂载（Run 的唯一合法出口之一）。
+ *
+ * - templates → search_templates
+ * - kb → search_kb
+ * - escalate → escalate_to_human
+ * - image2text → image2text（可插拔 VisionClient；缺省返回不可用文案，不崩溃）
+ */
 const PACKAGES: Record<string, (deps: HarnessDeps) => MetisTool[]> = {
   templates: (deps) => [searchTemplatesTool(deps)],
   kb: (deps) => [searchKbTool(deps)],
   escalate: (deps) => [escalateTool(deps)],
+  image2text: (deps) => [image2textTool(deps)],
 };
 
-export function collectTools(names: readonly string[], deps: HarnessDeps): MetisTool[] {
+export function collectTools(
+  names: readonly string[],
+  deps: HarnessDeps,
+  options?: CollectToolsOptions,
+): MetisTool[] {
+  const strict = options?.strict ?? true;
   const tools: MetisTool[] = [];
   for (const name of names) {
     const build = PACKAGES[name];
-    if (!build) throw new Error(`harness: unknown tool package "${name}"`);
+    if (!build) {
+      if (strict) throw new Error(`harness: unknown tool package "${name}"`);
+      console.warn(`[harness] unknown tool package "${name}" — skipped (strict=false)`);
+      continue;
+    }
     tools.push(...build(deps));
   }
   tools.push(submitReplyTool(deps));
