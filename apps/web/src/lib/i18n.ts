@@ -32,24 +32,73 @@ export type MessageKey =
   | "settings.connection.healthFail"
   | "settings.switchApi.title"
   | "settings.switchApi.hint"
-  | "policy.components.title"
-  | "policy.components.description"
-  | "policy.components.translate"
-  | "policy.components.intercept"
-  | "policy.components.guard"
-  | "policy.agent.title"
-  | "policy.agent.description"
-  | "policy.intercept.title"
-  | "policy.intercept.description"
-  | "policy.guard.title"
-  | "policy.guard.description"
-  | "policy.guard.blacklistLabel"
+  | "policy.pipeline.title"
+  | "policy.pipeline.description"
+  | "policy.enable.on"
+  | "policy.enable.off"
+  | "policy.enable.alwaysOn"
+  | "policy.stage.conversation.title"
+  | "policy.stage.conversation.summary"
+  | "policy.stage.intercept.title"
+  | "policy.stage.intercept.summary"
+  | "policy.stage.translate.title"
+  | "policy.stage.translate.summary"
+  | "policy.stage.translate.body"
+  | "policy.stage.agent.title"
+  | "policy.stage.agent.summary"
+  | "policy.stage.rag.title"
+  | "policy.stage.rag.summary"
+  | "policy.stage.guard.title"
+  | "policy.stage.guard.summary"
+  | "policy.stage.escalate.title"
+  | "policy.stage.escalate.summary"
+  | "policy.stage.escalate.body"
+  | "policy.intercept.rulesHint"
+  | "policy.field.merge_window"
+  | "policy.field.merge_window.hint"
+  | "policy.field.human_takeover"
+  | "policy.field.human_takeover.hint"
+  | "policy.field.blacklist"
+  | "policy.field.whitelist"
+  | "policy.field.to_human"
+  | "policy.field.system_prompt"
+  | "policy.field.system_prompt.hint"
+  | "policy.field.tools"
+  | "policy.field.tools.hint"
+  | "policy.field.max_iterations"
+  | "policy.field.max_iterations.hint"
+  | "policy.field.max_retries"
+  | "policy.field.max_retries.hint"
+  | "policy.field.require_evidence"
+  | "policy.field.require_evidence.hint"
+  | "policy.field.rag_top_k"
+  | "policy.field.rag_top_k.hint"
+  | "policy.field.rag_score"
+  | "policy.field.rag_score.hint"
+  | "policy.field.forbid_commitments"
+  | "policy.field.forbid_commitments.hint"
+  | "policy.field.guard_blacklist"
+  | "policy.tool.templates"
+  | "policy.tool.templates.hint"
+  | "policy.tool.kb"
+  | "policy.tool.kb.hint"
+  | "policy.tool.escalate"
+  | "policy.tool.escalate.hint"
   | "policy.reload"
   | "policy.save"
   | "policy.savedToast"
   | "policy.updatedAt"
   | "validation.max_retries.integer"
   | "validation.max_retries.min"
+  | "validation.max_iterations.integer"
+  | "validation.max_iterations.min"
+  | "validation.rag_top_k.integer"
+  | "validation.rag_top_k.min"
+  | "validation.rag_score_threshold.number"
+  | "validation.rag_score_threshold.min"
+  | "validation.rag_score_threshold.max"
+  | "validation.merge_window.number"
+  | "validation.merge_window.min"
   | "validation.form"
   | "validation.api"
   | "common.retry"
@@ -308,24 +357,83 @@ export const messages: Record<Locale, Messages> = {
     "settings.connection.healthFail": "Unavailable",
     "settings.switchApi.title": "Switch to live API",
     "settings.switchApi.hint": "Set in .env.local:",
-    "policy.components.title": "Component toggles",
-    "policy.components.description": "components.* — disabled steps are skipped in the pipeline",
-    "policy.components.translate": "Translation",
-    "policy.components.intercept": "Intercept",
-    "policy.components.guard": "Output guard",
-    "policy.agent.title": "Agent",
-    "policy.agent.description": "system_prompt_suffix and hard gate",
-    "policy.intercept.title": "Intercept",
-    "policy.intercept.description": "One rule per line; blank lines are ignored",
-    "policy.guard.title": "Guard",
-    "policy.guard.description": "Output commitment ban and blacklist",
-    "policy.guard.blacklistLabel": "guard.blacklist (one per line)",
+    "policy.pipeline.title": "Pipeline stages",
+    "policy.pipeline.description":
+      "Configure each stage in fixed order. Disable a stage to skip it. Secrets and global LLM settings stay in config.local.yaml — not here.",
+    "policy.enable.on": "Enabled",
+    "policy.enable.off": "Disabled",
+    "policy.enable.alwaysOn": "Always on",
+    "policy.stage.conversation.title": "Conversation & human takeover",
+    "policy.stage.conversation.summary":
+      "Merge rapid-fire messages and mute AI after a human agent takes over",
+    "policy.stage.intercept.title": "Intercept",
+    "policy.stage.intercept.summary":
+      "Check sensitive terms and high-risk requests first; block or hand off to a human when matched",
+    "policy.stage.translate.title": "Translate",
+    "policy.stage.translate.summary":
+      "Translate the user question to English before searching templates and the knowledge base",
+    "policy.stage.translate.body":
+      "No extra knobs for this stage yet. When enabled, the outer pipeline runs translation so recall stays more stable across languages.",
+    "policy.stage.agent.title": "Support agent",
+    "policy.stage.agent.summary":
+      "Core reply agent — tools, iteration budget, business instructions, and the hard gate",
+    "policy.stage.rag.title": "Knowledge recall (RAG)",
+    "policy.stage.rag.summary":
+      "Search the knowledge base for supporting passages; disable to skip KB tool use",
+    "policy.stage.guard.title": "Output guard",
+    "policy.stage.guard.summary":
+      "Before sending, check for over-promises (e.g. refunds); rewrite or block when violated",
+    "policy.stage.escalate.title": "Escalate to human",
+    "policy.stage.escalate.summary":
+      "Allow the agent to hand the chat to a human when rules or judgment say so",
+    "policy.stage.escalate.body":
+      "When enabled, the agent can call escalate_to_human. Intercept patterns and the system prompt still decide most hand-off cases.",
+    "policy.intercept.rulesHint": "One rule per line; blank lines are ignored",
+    "policy.field.merge_window": "Message merge window (seconds)",
+    "policy.field.merge_window.hint": "Burst messages within this window are merged before the bot replies",
+    "policy.field.human_takeover": "Mute AI after human takeover",
+    "policy.field.human_takeover.hint": "When a human agent joins, stop automatic AI replies for that conversation",
+    "policy.field.blacklist": "Block list",
+    "policy.field.whitelist": "Allow list",
+    "policy.field.to_human": "Hand-off patterns",
+    "policy.field.system_prompt": "Business instructions",
+    "policy.field.system_prompt.hint": "Appended after the global system prompt for this business line only",
+    "policy.field.tools": "Agent tool packs",
+    "policy.field.tools.hint": "submit_reply is always mounted. Turning RAG / Escalate on or off also updates these packs.",
+    "policy.field.max_iterations": "Max tool iterations",
+    "policy.field.max_iterations.hint": "How many tool-calling rounds the agent may run per reply",
+    "policy.field.max_retries": "Hard-gate retries",
+    "policy.field.max_retries.hint": "Extra restarts after the first run when the hard gate rejects",
+    "policy.field.require_evidence": "Require evidence",
+    "policy.field.require_evidence.hint": "submit_reply must include evidence collected in this turn",
+    "policy.field.rag_top_k": "Recall count (top_k)",
+    "policy.field.rag_top_k.hint": "How many knowledge chunks to retrieve",
+    "policy.field.rag_score": "Score threshold",
+    "policy.field.rag_score.hint": "Drop hits below this similarity score (0–1)",
+    "policy.field.forbid_commitments": "Forbid over-commitments",
+    "policy.field.forbid_commitments.hint": "Block replies that promise refunds or similar commitments",
+    "policy.field.guard_blacklist": "Output block list",
+    "policy.tool.templates": "Templates",
+    "policy.tool.templates.hint": "Search approved canned replies",
+    "policy.tool.kb": "Knowledge base",
+    "policy.tool.kb.hint": "Search documents (same as enabling RAG)",
+    "policy.tool.escalate": "Escalate",
+    "policy.tool.escalate.hint": "Hand off to a human agent",
     "policy.reload": "Reload",
     "policy.save": "Save group policy",
     "policy.savedToast": "Group policy saved",
     "policy.updatedAt": "Updated {time}",
     "validation.max_retries.integer": "Must be a whole number",
     "validation.max_retries.min": "Must be 0 or greater",
+    "validation.max_iterations.integer": "Must be a whole number",
+    "validation.max_iterations.min": "Must be 1 or greater",
+    "validation.rag_top_k.integer": "Must be a whole number",
+    "validation.rag_top_k.min": "Must be 1 or greater",
+    "validation.rag_score_threshold.number": "Must be a number",
+    "validation.rag_score_threshold.min": "Must be 0 or greater",
+    "validation.rag_score_threshold.max": "Must be 1 or less",
+    "validation.merge_window.number": "Must be a number",
+    "validation.merge_window.min": "Must be 0 or greater",
     "validation.form": "Fix the highlighted fields before saving",
     "validation.api": "Server rejected the configuration — check the highlighted fields",
     "common.retry": "Retry",
@@ -569,24 +677,76 @@ export const messages: Record<Locale, Messages> = {
     "settings.connection.healthFail": "不可用",
     "settings.switchApi.title": "切换真实 API",
     "settings.switchApi.hint": "在 .env.local 中设置：",
-    "policy.components.title": "组件开关",
-    "policy.components.description": "components.* — 关闭后外层流水线会跳过该步骤",
-    "policy.components.translate": "翻译组件",
-    "policy.components.intercept": "拦截组件",
-    "policy.components.guard": "输出护栏",
-    "policy.agent.title": "Agent",
-    "policy.agent.description": "system_prompt_suffix 与 hard gate",
-    "policy.intercept.title": "Intercept",
-    "policy.intercept.description": "每行一条规则；空行忽略",
-    "policy.guard.title": "Guard",
-    "policy.guard.description": "输出承诺禁令与黑名单",
-    "policy.guard.blacklistLabel": "guard.blacklist（每行一条）",
+    "policy.pipeline.title": "管线环节",
+    "policy.pipeline.description":
+      "按固定顺序配置各环节。关闭即跳过该步。密钥与全局 LLM 仍在 config.local.yaml，不在本页。",
+    "policy.enable.on": "已启用",
+    "policy.enable.off": "已禁用",
+    "policy.enable.alwaysOn": "始终启用",
+    "policy.stage.conversation.title": "会话合并 / 人工接管",
+    "policy.stage.conversation.summary": "合并连发消息；真人客服接管后可静音 AI",
+    "policy.stage.intercept.title": "进门拦截",
+    "policy.stage.intercept.summary": "进门先检查敏感词与高风险诉求，命中可拦截或转真人",
+    "policy.stage.translate.title": "查询翻译",
+    "policy.stage.translate.summary": "把用户问题译成英语再查话术/知识库，提高召回稳定",
+    "policy.stage.translate.body":
+      "本环节暂无可调参数。开启后外层流水线会执行翻译，跨语言召回更稳定。",
+    "policy.stage.agent.title": "客服 Agent",
+    "policy.stage.agent.summary": "核心回复 Agent：工具包、迭代上限、业务说明与硬门控",
+    "policy.stage.rag.title": "知识召回（RAG）",
+    "policy.stage.rag.summary": "从知识库检索支撑片段；关闭后不再使用 KB 工具",
+    "policy.stage.guard.title": "出口审核",
+    "policy.stage.guard.summary": "发出前检查是否乱承诺退款等，违规则改写或拦下",
+    "policy.stage.escalate.title": "转人工",
+    "policy.stage.escalate.summary": "允许 Agent 在规则或判断需要时把会话交给真人",
+    "policy.stage.escalate.body":
+      "启用后 Agent 可调用 escalate_to_human。多数转接仍由拦截规则与系统提示决定。",
+    "policy.intercept.rulesHint": "每行一条规则；空行忽略",
+    "policy.field.merge_window": "消息合并窗口（秒）",
+    "policy.field.merge_window.hint": "窗口内的连发消息会先合并再回复",
+    "policy.field.human_takeover": "人工接管后静音 AI",
+    "policy.field.human_takeover.hint": "真人客服接入后，停止该会话的自动 AI 回复",
+    "policy.field.blacklist": "拦截黑名单",
+    "policy.field.whitelist": "白名单",
+    "policy.field.to_human": "转人工匹配词",
+    "policy.field.system_prompt": "业务补充说明",
+    "policy.field.system_prompt.hint": "追加在全局系统提示之后，仅对本业务线生效",
+    "policy.field.tools": "Agent 工具包",
+    "policy.field.tools.hint": "submit_reply 始终挂载。开关 RAG / 转人工也会同步这里的工具包。",
+    "policy.field.max_iterations": "最大工具迭代次数",
+    "policy.field.max_iterations.hint": "单次回复允许的工具调用轮数",
+    "policy.field.max_retries": "硬门控重试次数",
+    "policy.field.max_retries.hint": "首次运行之外，硬门控失败时可再重启的次数",
+    "policy.field.require_evidence": "必须带证据",
+    "policy.field.require_evidence.hint": "submit_reply 必须携带本轮收集到的证据",
+    "policy.field.rag_top_k": "召回条数（top_k）",
+    "policy.field.rag_top_k.hint": "每次检索返回的知识片段数量",
+    "policy.field.rag_score": "分数阈值",
+    "policy.field.rag_score.hint": "低于该相似度的命中会被丢弃（0–1）",
+    "policy.field.forbid_commitments": "禁止过度承诺",
+    "policy.field.forbid_commitments.hint": "拦截承诺退款等过度承诺的回复",
+    "policy.field.guard_blacklist": "出口黑名单",
+    "policy.tool.templates": "话术库",
+    "policy.tool.templates.hint": "检索已核准的话术模板",
+    "policy.tool.kb": "知识库",
+    "policy.tool.kb.hint": "检索文档（等同启用 RAG）",
+    "policy.tool.escalate": "转人工",
+    "policy.tool.escalate.hint": "将会话交给真人客服",
     "policy.reload": "重新加载",
     "policy.save": "保存组策略",
     "policy.savedToast": "组策略已保存",
     "policy.updatedAt": "更新于 {time}",
     "validation.max_retries.integer": "必须是整数",
     "validation.max_retries.min": "必须 ≥ 0",
+    "validation.max_iterations.integer": "必须是整数",
+    "validation.max_iterations.min": "必须 ≥ 1",
+    "validation.rag_top_k.integer": "必须是整数",
+    "validation.rag_top_k.min": "必须 ≥ 1",
+    "validation.rag_score_threshold.number": "必须是数字",
+    "validation.rag_score_threshold.min": "必须 ≥ 0",
+    "validation.rag_score_threshold.max": "必须 ≤ 1",
+    "validation.merge_window.number": "必须是数字",
+    "validation.merge_window.min": "必须 ≥ 0",
     "validation.form": "请先修正标红的字段",
     "validation.api": "服务端拒绝了配置，请检查字段错误",
     "common.retry": "重试",

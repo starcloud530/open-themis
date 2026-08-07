@@ -141,7 +141,7 @@ PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfi
 | Cold reload | **Process restart:** new resolver loads from disk (`assets/{groupId}/config.yaml` deep-merged with global config) |
 | Secrets | **Not** exposed — no `llm.api_key` / `embedding.api_key` in `GroupConfig`; PUT never writes global secret fields |
 | Auth | When `THEMIS_WEB_TOKEN` is set, admin `GET`/`PUT` (and other mutates) require `Authorization: Bearer <token>`; unset = open (local / CI). Web client: `NEXT_PUBLIC_THEMIS_WEB_TOKEN` |
-| UI | Settings page: connection today; group policy editor via [#15](https://github.com/starcloud530/open-themis/issues/15) |
+| UI | Settings → Group policy: pipeline-stage cards (enable/disable + params), including `agent.tools` / `max_iterations` / `rag.*` / `conversation.*` ([#43](https://github.com/starcloud530/open-themis/issues/43), [#40](https://github.com/starcloud530/open-themis/issues/40)). Ops guide: [group-policy-ui.md](./group-policy-ui.md) |
 
 On startup, the server loads `assets/{groupId}/config.yaml` from disk. A `PUT` updates the in-process cache **and** overwrites the group file so changes survive restart.
 
@@ -171,6 +171,7 @@ See [self-hosting.md](./self-hosting.md).
 
 ## Related docs
 
+- [group-policy-ui.md](./group-policy-ui.md) — ops: change business rules in Settings (no secrets)
 - [apps/web/README.md](../../apps/web/README.md) — playground / ops console (preview)
 - [concepts/architecture.md](../concepts/architecture.md) — how config drives flow
 - [concepts/multi-kb-isolation.md](../concepts/multi-kb-isolation.md) — multi `group_id` asset layout

@@ -141,7 +141,7 @@ PUT  /v1/group/config?group_id=<id>  body GroupConfig → { "config": GroupConfi
 | 冷启动 | **进程重启：** 新 resolver 从磁盘加载（`assets/{groupId}/config.yaml` 与全局配置 deep-merge） |
 | 密钥 | **不暴露** — `GroupConfig` 无 `llm.api_key` / `embedding.api_key`；`PUT` 不会写入全局密钥字段 |
 | 鉴权 | 设置 `THEMIS_WEB_TOKEN` 后管理端 `GET`/`PUT`（及其他写操作）需 `Authorization: Bearer <token>`；未设置则开放（本地 / CI）。Web 端：`NEXT_PUBLIC_THEMIS_WEB_TOKEN` |
-| UI | Settings：当前为连接配置；组策略编辑 [#15](https://github.com/starcloud530/open-themis/issues/15) |
+| UI | Settings → 组策略：按管线环节卡片（启停 + 参数），含 `agent.tools` / `max_iterations` / `rag.*` / `conversation.*`（[#43](https://github.com/starcloud530/open-themis/issues/43)、[#40](https://github.com/starcloud530/open-themis/issues/40)）。运营指南：[group-policy-ui.md](./group-policy-ui.md) |
 
 启动时从磁盘加载 `assets/{groupId}/config.yaml`。`PUT` 会更新进程内缓存**并**覆盖组文件，重启后仍保留变更。
 
@@ -171,6 +171,7 @@ Compose 使用 `deploy/config.yaml`（从 `config.example.yaml` 复制）。路�
 
 ## 相关文档
 
+- [group-policy-ui.md](./group-policy-ui.md) — 运营：在 Settings 改业务规则（不含密钥）
 - [apps/web/README.md](../../../apps/web/README.md) — playground / 运维控制台（预览）
 - [concepts/architecture.md](../concepts/architecture.md) — 配置如何驱动 flow
 - [concepts/multi-kb-isolation.md](../concepts/multi-kb-isolation.md) — 多 `group_id` 资产布局

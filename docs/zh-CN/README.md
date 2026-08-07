@@ -11,6 +11,7 @@
 | [getting-started.md](./getting-started.md) | 5 分钟跑通：安装 → Themis Helpdesk → CLI / playground |
 | [guides/local-stack.md](./guides/local-stack.md) | 本地安装技术栈 + 相对生产的能力降配说明 |
 | [guides/config.md](./guides/config.md) | 全局与组配置项 |
+| [guides/group-policy-ui.md](./guides/group-policy-ui.md) | 运营：在 Settings 改管线策略（不含密钥） |
 | [guides/self-hosting.md](./guides/self-hosting.md) | Docker Compose 部署 |
 | [../../examples/G-demo/README.md](../../examples/G-demo/README.md) | 脱敏演示业务线资产 |
 | [../../deploy/README.md](../../deploy/README.md) | `deploy/` 目录说明 |
@@ -30,6 +31,7 @@
 | 文档 | 说明 |
 |------|------|
 | [guides/local-stack.md](./guides/local-stack.md) | 本地安装技术栈（mock / memory / 嵌入式向量） |
+| [guides/group-policy-ui.md](./guides/group-policy-ui.md) | 运营：在 Settings 改管线策略 |
 | [guides/evals.md](./guides/evals.md) | 运行 P0 闸门与读报告 |
 | [guides/writing-evals.md](./guides/writing-evals.md) | 编写评测用例 |
 | [../../evals/README.md](../../evals/README.md) | `evals/` 目录与 runner 详情 |

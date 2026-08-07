@@ -7,6 +7,7 @@ const gettingStarted = [
   { text: 'Getting started', link: '/getting-started' },
   { text: 'Local stack', link: '/guides/local-stack' },
   { text: 'Configuration', link: '/guides/config' },
+  { text: 'Group policy UI', link: '/guides/group-policy-ui' },
   { text: 'Self-hosting', link: '/guides/self-hosting' },
   { text: 'G-themis (dogfooding)', link: gh('examples/G-themis/README.md') },
   { text: 'G-demo (mechanism line)', link: gh('examples/G-demo/README.md') },
@@ -23,6 +24,7 @@ const concepts = [
 
 const guides = [
   { text: 'Local stack', link: '/guides/local-stack' },
+  { text: 'Group policy UI', link: '/guides/group-policy-ui' },
   { text: 'Run evals', link: '/guides/evals' },
   { text: 'Write eval cases', link: '/guides/writing-evals' },
   { text: 'evals/ layout', link: gh('evals/README.md') },
@@ -41,6 +43,7 @@ const gettingStartedZh = [
   { text: '入门指南', link: '/zh-CN/getting-started' },
   { text: '本地技术栈', link: '/zh-CN/guides/local-stack' },
   { text: '配置项', link: '/zh-CN/guides/config' },
+  { text: '组策略界面', link: '/zh-CN/guides/group-policy-ui' },
   { text: '自托管部署', link: '/zh-CN/guides/self-hosting' },
   { text: 'G-demo 演示资产', link: gh('examples/G-demo/README.md') },
   { text: 'deploy/', link: gh('deploy/README.md') },
@@ -56,6 +59,7 @@ const conceptsZh = [
 
 const guidesZh = [
   { text: '本地技术栈', link: '/zh-CN/guides/local-stack' },
+  { text: '组策略界面', link: '/zh-CN/guides/group-policy-ui' },
   { text: '运行评测', link: '/zh-CN/guides/evals' },
   { text: '编写评测用例', link: '/zh-CN/guides/writing-evals' },
   { text: 'evals/ 目录', link: gh('evals/README.md') },
