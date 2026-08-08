@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { QaTemplate, Rag, TemplateStore } from "@themis/contracts";
+import {
+  knownOpenToolPackages,
+  type QaTemplate,
+  type Rag,
+  type TemplateStore,
+} from "@themis/contracts";
 import type { ToolContext } from "@themis/metis-core";
 import { createCollector } from "./collector.js";
 import { collectTools, knownToolPackages, type HarnessDeps } from "./tools.js";
@@ -213,8 +218,9 @@ describe("harness tools", () => {
     expect(() => collectTools(["nope"], buildDeps())).toThrow(/unknown tool package/);
   });
 
-  it("knownToolPackages 列出开源默认工具包（含 image2text）", () => {
+  it("knownToolPackages 与 contracts OPEN_TOOL_PACKAGES 对齐（含 image2text）", () => {
     expect(knownToolPackages()).toEqual(["templates", "kb", "escalate", "image2text"]);
+    expect(knownToolPackages()).toEqual([...knownOpenToolPackages()]);
   });
 
   it("strict:false 时未知工具包 warn + skip，不崩溃", () => {

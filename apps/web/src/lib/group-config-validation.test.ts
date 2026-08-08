@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { defaultGroupConfig, groupConfigSchema, type GroupConfig } from "@themis/contracts";
+import {
+  defaultGroupConfig,
+  groupConfigSchema,
+  knownOpenToolPackages,
+  type GroupConfig,
+} from "@themis/contracts";
 import type { MessageKey } from "./i18n";
 import {
   applyForm,
@@ -23,8 +28,9 @@ function baseForm(overrides: Partial<PolicyFormState> = {}): PolicyFormState {
 }
 
 describe("KNOWN_TOOL_PACKAGES", () => {
-  it("matches harness open-source package names (incl. image2text)", () => {
+  it("re-exports contracts open-source packages (incl. image2text)", () => {
     expect(KNOWN_TOOL_PACKAGES).toEqual(["templates", "kb", "escalate", "image2text"]);
+    expect([...KNOWN_TOOL_PACKAGES]).toEqual([...knownOpenToolPackages()]);
     // Defaults stay lean; image2text is opt-in via Settings / YAML.
     expect(defaultGroupConfig.agent.tools).toEqual(["templates", "kb", "escalate"]);
   });
@@ -63,12 +69,34 @@ describe("configToForm / applyForm", () => {
     });
   });
 
-  it("filters unknown tool names when loading form state", () => {
+  it("keeps image2text through form save round-trip", () => {
     const cfg: GroupConfig = {
       ...defaultGroupConfig,
-      agent: { ...defaultGroupConfig.agent, tools: ["templates", "future-tool", "kb"] },
+      agent: {
+        ...defaultGroupConfig.agent,
+        tools: ["templates", "kb", "escalate", "image2text"],
+      },
     };
-    expect(configToForm(cfg).tools).toEqual(["templates", "kb"]);
+    const form = configToForm(cfg);
+    expect(form.tools).toEqual(["templates", "kb", "escalate", "image2text"]);
+    // Simulate Settings toggle that does not touch image2text (UI may omit it).
+    const nextForm = { ...form, tools: setToolEnabled(form.tools, "kb", true) };
+    const next = applyForm(cfg, nextForm, "G1");
+    expect(next.agent.tools).toEqual(["templates", "kb", "escalate", "image2text"]);
+  });
+
+  it("loads known packages into form and union-preserves unknown on applyForm", () => {
+    const cfg: GroupConfig = {
+      ...defaultGroupConfig,
+      agent: {
+        ...defaultGroupConfig.agent,
+        tools: ["templates", "future-tool", "kb", "image2text"],
+      },
+    };
+    const form = configToForm(cfg);
+    expect(form.tools).toEqual(["templates", "kb", "image2text"]);
+    const next = applyForm(cfg, form, "G1");
+    expect(next.agent.tools).toEqual(["templates", "kb", "image2text", "future-tool"]);
   });
 });
 

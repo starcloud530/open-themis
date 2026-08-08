@@ -99,8 +99,8 @@ export const agentConfigSchema = z
     max_iterations: z.number().int().min(1).default(6),
     /**
      * Harness tool package names (assembled by name via collectTools).
-     * Open-source known packages: templates, kb, escalate, image2text.
-     * submit_reply is always mounted and must not be listed here.
+     * Open-source known packages: see `OPEN_TOOL_PACKAGES` / `knownOpenToolPackages()`.
+     * Default omits `image2text` (opt-in). submit_reply is always mounted and must not be listed here.
      */
     tools: z.array(z.string()).default(["templates", "kb", "escalate"]),
     /** Business-domain instructions appended after the global system prompt */

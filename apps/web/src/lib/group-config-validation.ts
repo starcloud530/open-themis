@@ -1,13 +1,15 @@
-import { groupConfigSchema, type GroupConfig } from "@themis/contracts";
+import {
+  groupConfigSchema,
+  OPEN_TOOL_PACKAGES,
+  type GroupConfig,
+  type OpenToolPackage,
+} from "@themis/contracts";
 import type { GroupId } from "./types";
 import type { MessageKey } from "./i18n";
 
-/**
- * Harness tool packages (`knownToolPackages`); order is stable for UI + YAML.
- * Includes `image2text` (opt-in). Prefer `@themis/contracts` `OPEN_TOOL_PACKAGES` when #44 lands.
- */
-export const KNOWN_TOOL_PACKAGES = ["templates", "kb", "escalate", "image2text"] as const;
-export type KnownToolPackage = (typeof KNOWN_TOOL_PACKAGES)[number];
+/** Open-source harness tool packages; re-exported from `@themis/contracts`. */
+export const KNOWN_TOOL_PACKAGES = OPEN_TOOL_PACKAGES;
+export type KnownToolPackage = OpenToolPackage;
 
 export type PolicyFormState = {
   translate: boolean;
@@ -47,6 +49,21 @@ function arrayToLines(arr: string[] | undefined): string {
 function normalizeTools(tools: readonly string[] | undefined): KnownToolPackage[] {
   const set = new Set(tools ?? []);
   return KNOWN_TOOL_PACKAGES.filter((name) => set.has(name));
+}
+
+/**
+ * Form is source of truth for open-source known packages; union-preserve anything else
+ * already present on `base` (private packs, or known packs the UI did not surface).
+ */
+function mergeAgentTools(
+  baseTools: readonly string[] | undefined,
+  formTools: readonly KnownToolPackage[],
+): string[] {
+  const openSet = new Set<string>(KNOWN_TOOL_PACKAGES);
+  const formSet = new Set<string>(formTools);
+  const fromForm = KNOWN_TOOL_PACKAGES.filter((pkg) => formSet.has(pkg));
+  const preserved = (baseTools ?? []).filter((name) => !openSet.has(name));
+  return [...fromForm, ...preserved];
 }
 
 export function hasTool(tools: readonly string[], name: KnownToolPackage): boolean {
@@ -104,7 +121,7 @@ export function applyForm(base: GroupConfig, form: PolicyFormState, groupId: Gro
     agent: {
       ...base.agent,
       system_prompt_suffix: form.system_prompt_suffix,
-      tools: [...form.tools],
+      tools: mergeAgentTools(base.agent.tools, form.tools),
       max_iterations: maxIterations,
       gate: {
         ...base.agent.gate,

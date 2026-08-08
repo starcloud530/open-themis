@@ -3,8 +3,10 @@ import { tool, type MetisTool } from "@themis/metis-core";
 import {
   dispositionSchema,
   evidenceSchema,
+  knownOpenToolPackages,
   type EmbedClient,
   type Evidence,
+  type OpenToolPackage,
   type Rag,
   type TemplateStore,
   type VisionClient,
@@ -298,7 +300,7 @@ function submitReplyTool(deps: HarnessDeps): MetisTool {
 }
 
 /**
- * 开源默认工具包注册表（`knownToolPackages()` 的来源）。
+ * 开源默认工具包注册表（键与 `@themis/contracts` 的 `OPEN_TOOL_PACKAGES` 对齐）。
  * 组配置 `agent.tools` 按名装配；`submit_reply` 恒定挂载（Run 的唯一合法出口之一）。
  *
  * - templates → search_templates
@@ -306,7 +308,7 @@ function submitReplyTool(deps: HarnessDeps): MetisTool {
  * - escalate → escalate_to_human
  * - image2text → image2text（可插拔 VisionClient；缺省返回不可用文案，不崩溃）
  */
-const PACKAGES: Record<string, (deps: HarnessDeps) => MetisTool[]> = {
+const PACKAGES: Record<OpenToolPackage, (deps: HarnessDeps) => MetisTool[]> = {
   templates: (deps) => [searchTemplatesTool(deps)],
   kb: (deps) => [searchKbTool(deps)],
   escalate: (deps) => [escalateTool(deps)],
@@ -321,7 +323,7 @@ export function collectTools(
   const strict = options?.strict ?? true;
   const tools: MetisTool[] = [];
   for (const name of names) {
-    const build = PACKAGES[name];
+    const build = PACKAGES[name as OpenToolPackage];
     if (!build) {
       if (strict) throw new Error(`harness: unknown tool package "${name}"`);
       console.warn(`[harness] unknown tool package "${name}" — skipped (strict=false)`);
@@ -333,6 +335,7 @@ export function collectTools(
   return tools;
 }
 
+/** Open-source package names; delegated to contracts so Web/Settings stay aligned. */
 export function knownToolPackages(): string[] {
-  return Object.keys(PACKAGES);
+  return [...knownOpenToolPackages()];
 }
