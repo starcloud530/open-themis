@@ -23,9 +23,10 @@ function baseForm(overrides: Partial<PolicyFormState> = {}): PolicyFormState {
 }
 
 describe("KNOWN_TOOL_PACKAGES", () => {
-  it("matches harness package names used in defaults", () => {
-    expect(KNOWN_TOOL_PACKAGES).toEqual(["templates", "kb", "escalate"]);
-    expect(defaultGroupConfig.agent.tools).toEqual([...KNOWN_TOOL_PACKAGES]);
+  it("matches harness open-source package names (incl. image2text)", () => {
+    expect(KNOWN_TOOL_PACKAGES).toEqual(["templates", "kb", "escalate", "image2text"]);
+    // Defaults stay lean; image2text is opt-in via Settings / YAML.
+    expect(defaultGroupConfig.agent.tools).toEqual(["templates", "kb", "escalate"]);
   });
 });
 
@@ -72,14 +73,16 @@ describe("configToForm / applyForm", () => {
 });
 
 describe("setToolEnabled / hasTool", () => {
-  it("toggles kb/escalate while preserving package order", () => {
+  it("toggles kb/escalate/image2text while preserving package order", () => {
     let tools = setToolEnabled(["templates"], "kb", true);
     expect(tools).toEqual(["templates", "kb"]);
     tools = setToolEnabled(tools, "escalate", true);
     expect(tools).toEqual(["templates", "kb", "escalate"]);
+    tools = setToolEnabled(tools, "image2text", true);
+    expect(tools).toEqual(["templates", "kb", "escalate", "image2text"]);
     tools = setToolEnabled(tools, "kb", false);
     expect(hasTool(tools, "kb")).toBe(false);
-    expect(tools).toEqual(["templates", "escalate"]);
+    expect(tools).toEqual(["templates", "escalate", "image2text"]);
   });
 });
 

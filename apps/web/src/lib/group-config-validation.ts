@@ -2,8 +2,11 @@ import { groupConfigSchema, type GroupConfig } from "@themis/contracts";
 import type { GroupId } from "./types";
 import type { MessageKey } from "./i18n";
 
-/** Harness tool packages (`knownToolPackages`); order is stable for UI + YAML. */
-export const KNOWN_TOOL_PACKAGES = ["templates", "kb", "escalate"] as const;
+/**
+ * Harness tool packages (`knownToolPackages`); order is stable for UI + YAML.
+ * Includes `image2text` (opt-in). Prefer `@themis/contracts` `OPEN_TOOL_PACKAGES` when #44 lands.
+ */
+export const KNOWN_TOOL_PACKAGES = ["templates", "kb", "escalate", "image2text"] as const;
 export type KnownToolPackage = (typeof KNOWN_TOOL_PACKAGES)[number];
 
 export type PolicyFormState = {

@@ -23,9 +23,9 @@
 | UI 开关 | 配置字段 | 效果 |
 |---------|----------|------|
 | Intercept / Translate / Guard | `components.intercept` / `components.translate` / `components.guard` | 关闭后外层流水线**跳过**该步 |
-| RAG / 转人工（以及 Agent → 工具包） | `agent.tools`（`kb`、`escalate` 等） | 控制 Agent 可调用的**工具包**，不是 `components.*` |
+| RAG / 转人工（以及 Agent → 工具包） | `agent.tools`（`kb`、`escalate`、`image2text` 等） | 控制 Agent 可调用的**工具包**，不是 `components.*` |
 
-`submit_reply` 始终挂载，且不得出现在 `agent.tools` 列表中。开关 RAG / 转人工会同步 Agent 环节里对应的工具包。
+`submit_reply` 始终挂载，且不得出现在 `agent.tools` 列表中。开关 RAG / 转人工会同步 Agent 环节里对应的工具包。在 **客服 Agent → 工具包** 可开关 `image2text`；未注入 Vision 客户端时返回不可用/passthrough，不会编造图片内容。
 
 ## 不在本页的内容
 

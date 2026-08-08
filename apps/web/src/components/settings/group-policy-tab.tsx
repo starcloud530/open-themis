@@ -179,6 +179,7 @@ const TOOL_LABEL_KEY: Record<KnownToolPackage, MessageKey> = {
   templates: "policy.tool.templates",
   kb: "policy.tool.kb",
   escalate: "policy.tool.escalate",
+  image2text: "policy.tool.image2text",
 };
 
 const STAGE_TITLE_KEY: Record<PipelineStageId, MessageKey> = {

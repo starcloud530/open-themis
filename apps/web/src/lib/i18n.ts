@@ -84,6 +84,8 @@ export type MessageKey =
   | "policy.tool.kb.hint"
   | "policy.tool.escalate"
   | "policy.tool.escalate.hint"
+  | "policy.tool.image2text"
+  | "policy.tool.image2text.hint"
   | "policy.reload"
   | "policy.save"
   | "policy.savedToast"
@@ -420,6 +422,9 @@ export const messages: Record<Locale, Messages> = {
     "policy.tool.kb.hint": "Search documents (same as enabling RAG)",
     "policy.tool.escalate": "Escalate",
     "policy.tool.escalate.hint": "Hand off to a human agent",
+    "policy.tool.image2text": "Image to text",
+    "policy.tool.image2text.hint":
+      "Describe images via Vision; without Vision injected, returns unavailable/passthrough (does not invent image content)",
     "policy.reload": "Reload",
     "policy.save": "Save group policy",
     "policy.savedToast": "Group policy saved",
@@ -734,6 +739,9 @@ export const messages: Record<Locale, Messages> = {
     "policy.tool.kb.hint": "检索文档（等同启用 RAG）",
     "policy.tool.escalate": "转人工",
     "policy.tool.escalate.hint": "将会话交给真人客服",
+    "policy.tool.image2text": "图片转文字",
+    "policy.tool.image2text.hint":
+      "通过 Vision 描述图片；未注入 Vision 时返回不可用/passthrough（不编造图片内容）",
     "policy.reload": "重新加载",
     "policy.save": "保存组策略",
     "policy.savedToast": "组策略已保存",

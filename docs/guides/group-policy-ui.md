@@ -23,9 +23,9 @@ Each stage has an enable/disable control (or “Always on”) and expandable par
 | UI control | Config field | Effect |
 |------------|--------------|--------|
 | Intercept / Translate / Guard toggles | `components.intercept` / `components.translate` / `components.guard` | Outer pipeline **skips** that stage when off |
-| RAG / Escalate toggles (and Agent → tool packs) | `agent.tools` (`kb`, `escalate`, …) | Which **tool packs** the agent may call; not the same as `components.*` |
+| RAG / Escalate toggles (and Agent → tool packs) | `agent.tools` (`kb`, `escalate`, `image2text`, …) | Which **tool packs** the agent may call; not the same as `components.*` |
 
-`submit_reply` is always mounted and must not appear in `agent.tools`. Turning RAG or Escalate on/off syncs the corresponding pack in the Agent stage tool list.
+`submit_reply` is always mounted and must not appear in `agent.tools`. Turning RAG or Escalate on/off syncs the corresponding pack in the Agent stage tool list. Under **Support agent → tool packs**, `image2text` can be toggled; without an injected Vision client it returns unavailable/passthrough and does not invent image content.
 
 ## What stays out of Settings
 
