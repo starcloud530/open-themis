@@ -359,7 +359,7 @@ export const messages: Record<Locale, Messages> = {
     "settings.switchApi.hint": "Set in .env.local:",
     "policy.pipeline.title": "Pipeline stages",
     "policy.pipeline.description":
-      "Configure each stage in fixed order. Disable a stage to skip it. Secrets and global LLM settings stay in config.local.yaml — not here.",
+      "Configure each stage in fixed order. Intercept / Translate / Guard toggles map to components.* (outer pipeline skip). RAG and Escalate map to agent.tools packs (kb / escalate), not components. Secrets and global LLM settings stay in config.local.yaml — not here.",
     "policy.enable.on": "Enabled",
     "policy.enable.off": "Disabled",
     "policy.enable.alwaysOn": "Always on",
@@ -399,7 +399,8 @@ export const messages: Record<Locale, Messages> = {
     "policy.field.system_prompt": "Business instructions",
     "policy.field.system_prompt.hint": "Appended after the global system prompt for this business line only",
     "policy.field.tools": "Agent tool packs",
-    "policy.field.tools.hint": "submit_reply is always mounted. Turning RAG / Escalate on or off also updates these packs.",
+    "policy.field.tools.hint":
+      "These are agent.tools packs (not components.*). submit_reply is always mounted. Toggling RAG / Escalate syncs the kb / escalate packs here.",
     "policy.field.max_iterations": "Max tool iterations",
     "policy.field.max_iterations.hint": "How many tool-calling rounds the agent may run per reply",
     "policy.field.max_retries": "Hard-gate retries",
@@ -679,7 +680,7 @@ export const messages: Record<Locale, Messages> = {
     "settings.switchApi.hint": "在 .env.local 中设置：",
     "policy.pipeline.title": "管线环节",
     "policy.pipeline.description":
-      "按固定顺序配置各环节。关闭即跳过该步。密钥与全局 LLM 仍在 config.local.yaml，不在本页。",
+      "按固定顺序配置各环节。Intercept / Translate / Guard 对应 components.*（外层流水线跳过）。RAG 与转人工对应 agent.tools 工具包（kb / escalate），不是 components。密钥与全局 LLM 仍在 config.local.yaml，不在本页。",
     "policy.enable.on": "已启用",
     "policy.enable.off": "已禁用",
     "policy.enable.alwaysOn": "始终启用",
@@ -712,7 +713,8 @@ export const messages: Record<Locale, Messages> = {
     "policy.field.system_prompt": "业务补充说明",
     "policy.field.system_prompt.hint": "追加在全局系统提示之后，仅对本业务线生效",
     "policy.field.tools": "Agent 工具包",
-    "policy.field.tools.hint": "submit_reply 始终挂载。开关 RAG / 转人工也会同步这里的工具包。",
+    "policy.field.tools.hint":
+      "对应 agent.tools 工具包（不是 components.*）。submit_reply 始终挂载。开关 RAG / 转人工会同步这里的 kb / escalate。",
     "policy.field.max_iterations": "最大工具迭代次数",
     "policy.field.max_iterations.hint": "单次回复允许的工具调用轮数",
     "policy.field.max_retries": "硬门控重试次数",

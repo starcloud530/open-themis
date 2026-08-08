@@ -37,11 +37,11 @@ export interface CollectToolsOptions {
 }
 
 const IMAGE2TEXT_UNAVAILABLE =
-  "当前工具异常，报错: vision client unavailable，暂时无法使用图片描述，请结合用户文字继续处理或 escalate_to_human。";
+  "Tool unavailable: vision client not configured. Cannot describe images for now; continue from the user's text or escalate_to_human.";
 
 function image2textFailureMessage(reason: string): string {
   const short = reason.replace(/\s+/gu, " ").trim().slice(0, 180) || "unknown error";
-  return `当前工具异常，报错: ${short}，暂时无法使用图片描述，请结合用户文字继续处理或 escalate_to_human。`;
+  return `Tool error: ${short}. Cannot describe images for now; continue from the user's text or escalate_to_human.`;
 }
 
 function safeUrlHost(url: string): string {

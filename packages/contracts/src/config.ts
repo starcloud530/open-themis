@@ -85,7 +85,7 @@ export const componentTogglesSchema = z
 export const agentGateConfigSchema = z
   .object({
     /** Max run restarts when the hard gate fails (excludes the first run) */
-    max_retries: z.number().int().default(2),
+    max_retries: z.number().int().min(0).default(2),
     /** submit_reply must carry evidence, otherwise REJECTED at the tool layer */
     require_evidence: z.boolean().default(true),
   })
@@ -96,7 +96,7 @@ export const agentConfigSchema = z
     /** Overrides global llm.model; falls back to global when unset */
     model: z.string().optional(),
     /** Max tool-calling iterations per run */
-    max_iterations: z.number().int().default(6),
+    max_iterations: z.number().int().min(1).default(6),
     /**
      * Harness tool package names (assembled by name via collectTools).
      * Open-source known packages: templates, kb, escalate, image2text.
@@ -131,8 +131,9 @@ export const groupConfigSchema = z.object({
   intercept: groupInterceptConfigSchema,
   rag: z
     .object({
-      top_k: z.number().int().default(5),
-      score_threshold: z.number().default(0.35),
+      top_k: z.number().int().min(1).default(5),
+      /** Similarity threshold in [0, 1]; hits below are dropped (aligned with Settings form) */
+      score_threshold: z.number().min(0).max(1).default(0.35),
     })
     .default({}),
   guard: z
@@ -143,7 +144,7 @@ export const groupConfigSchema = z.object({
     .default({}),
   conversation: z
     .object({
-      merge_window_seconds: z.number().default(8),
+      merge_window_seconds: z.number().min(0).default(8),
       human_takeover_mutes_ai: z.boolean().default(true),
     })
     .default({}),

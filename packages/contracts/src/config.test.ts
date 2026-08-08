@@ -37,4 +37,27 @@ describe("groupConfigSchema policy surface", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("rejects rag.score_threshold outside [0, 1]", () => {
+    expect(groupConfigSchema.safeParse({ rag: { score_threshold: -0.01 } }).success).toBe(false);
+    expect(groupConfigSchema.safeParse({ rag: { score_threshold: 1.01 } }).success).toBe(false);
+    expect(groupConfigSchema.safeParse({ rag: { score_threshold: 0 } }).success).toBe(true);
+    expect(groupConfigSchema.safeParse({ rag: { score_threshold: 1 } }).success).toBe(true);
+  });
+
+  it("rejects form-aligned bounds for top_k, max_iterations, max_retries, merge_window", () => {
+    expect(groupConfigSchema.safeParse({ rag: { top_k: 0 } }).success).toBe(false);
+    expect(groupConfigSchema.safeParse({ agent: { max_iterations: 0 } }).success).toBe(false);
+    expect(groupConfigSchema.safeParse({ agent: { gate: { max_retries: -1 } } }).success).toBe(false);
+    expect(groupConfigSchema.safeParse({ conversation: { merge_window_seconds: -1 } }).success).toBe(
+      false,
+    );
+    expect(
+      groupConfigSchema.safeParse({
+        rag: { top_k: 1 },
+        agent: { max_iterations: 1, gate: { max_retries: 0 } },
+        conversation: { merge_window_seconds: 0 },
+      }).success,
+    ).toBe(true);
+  });
 });

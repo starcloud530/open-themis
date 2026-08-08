@@ -16,7 +16,16 @@
 6. 出口审核 Guard  
 7. 转人工 Escalate  
 
-每个环节有启用/禁用（或「始终启用」）与可展开参数。禁用即在外层流水线跳过该步。保存走 `PUT /v1/group/config`，写入 `assets/{groupId}/config.yaml`，并**进程内热加载**——下一轮 Playground 请求即可生效，无需重启。
+每个环节有启用/禁用（或「始终启用」）与可展开参数。保存走 `PUT /v1/group/config`，写入 `assets/{groupId}/config.yaml`，并**进程内热加载**——下一轮 Playground 请求即可生效，无需重启。
+
+### 两种「开关」不要混
+
+| UI 开关 | 配置字段 | 效果 |
+|---------|----------|------|
+| Intercept / Translate / Guard | `components.intercept` / `components.translate` / `components.guard` | 关闭后外层流水线**跳过**该步 |
+| RAG / 转人工（以及 Agent → 工具包） | `agent.tools`（`kb`、`escalate` 等） | 控制 Agent 可调用的**工具包**，不是 `components.*` |
+
+`submit_reply` 始终挂载，且不得出现在 `agent.tools` 列表中。开关 RAG / 转人工会同步 Agent 环节里对应的工具包。
 
 ## 不在本页的内容
 
@@ -30,13 +39,14 @@
 
 1. 用业务线切换器选中目标组。  
 2. 设置 → 组策略。  
-3. 开关 Intercept / Translate / Guard（RAG / 转人工随工具包开关）。  
-4. 按需改 Agent 工具包、`max_iterations`、RAG `top_k` / 分数阈值、会话合并窗口等。  
-5. **保存组策略**，再到 Playground 发一条消息确认。  
-6. 若直接改了磁盘 YAML，点 **重新加载** 刷新表单。
+3. 开关 **components** 环节：Intercept / Translate / Guard。  
+4. 开关 **工具包**：RAG / 转人工（或在 Agent → 工具包里改）。  
+5. 按需改 `max_iterations`、RAG `top_k` / 分数阈值（0–1）、会话合并窗口等。  
+6. **保存组策略**，再到 Playground 发一条消息确认。  
+7. 若直接改了磁盘 YAML，点 **重新加载** 刷新表单。
 
 ## 相关
 
 - 字段说明：[config.md](./config.md)  
 - 控制台概览：[apps/web/README.md](../../../apps/web/README.md)  
-- Issues [#43](https://github.com/starcloud530/open-themis/issues/43)、[#40](https://github.com/starcloud530/open-themis/issues/40)
+- Issues [#43](https://github.com/starcloud530/open-themis/issues/43)、[#40](https://github.com/starcloud530/open-themis/issues/40)、[#46](https://github.com/starcloud530/open-themis/issues/46)

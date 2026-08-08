@@ -63,8 +63,8 @@ Infrastructure and shared defaults. Group files override matching keys via `deep
 
 | Key | Description |
 |-----|-------------|
-| `top_k` | Retrieval count |
-| `score_threshold` | Similarity threshold |
+| `top_k` | Retrieval count (`>= 1` on group schema) |
+| `score_threshold` | Similarity threshold (`0`–`1` on group schema; hits below are dropped) |
 
 ### guard (global default)
 
@@ -100,17 +100,17 @@ Per-business-line **policy knobs** (see `examples/G-demo/config.yaml`). Effectiv
 | `intercept` | `true` | Run rule intercept before agent |
 | `guard` | `true` | Run output guard after agent |
 
-Disabled components are skipped; traces record `skipped`.
+Disabled components are skipped; traces record `skipped`. These toggles are **not** the same as `agent.tools` (tool packs such as `kb` / `escalate`).
 
 ### agent
 
 | Key | Default | Description |
 |-----|---------|-------------|
 | `model` | (global) | Optional per-group LLM model override |
-| `max_iterations` | `6` | Max tool-calling iterations per run |
-| `tools` | `templates`, `kb`, `escalate` | Harness tool packages (`submit_reply` always mounted). Open-source `knownToolPackages()`: `templates`, `kb`, `escalate`, `image2text`. Unknown names throw by default; pass `collectTools(..., { strict: false })` to warn + skip. `image2text` needs an injected `VisionClient`; without it the tool returns an unavailable notice (no crash). |
+| `max_iterations` | `6` | Max tool-calling iterations per run (`>= 1`) |
+| `tools` | `templates`, `kb`, `escalate` | Harness tool packages (`submit_reply` always mounted). Open-source `knownToolPackages()`: `templates`, `kb`, `escalate`, `image2text`. Unknown names throw by default; pass `collectTools(..., { strict: false })` to warn + skip. `image2text` needs an injected `VisionClient`; without it the tool returns an English unavailable notice (no crash). |
 | `system_prompt_suffix` | `""` | Business instructions appended to system prompt |
-| `gate.max_retries` | `2` | Hard-gate failure restarts (excludes first run) |
+| `gate.max_retries` | `2` | Hard-gate failure restarts (excludes first run; `>= 0`) |
 | `gate.require_evidence` | `true` | `submit_reply` must carry evidence from this turn |
 
 ### intercept (rule layer)

@@ -23,8 +23,8 @@
 ### `image2text` 行为
 
 - 注入 `HarnessDeps.vision`（`VisionClient`）时：调用 `describeImage`，成功返回 `{ description, ok: true }`。
-- **缺省 / 未注入 vision**：工具仍可装配与调用，返回 `OK` + 明确失败文案（含「暂时无法使用图片描述」），**不崩溃**；调用方应结合用户文字继续或 `escalate_to_human`，勿编造图片内容。
-- vision 抛错：同样返回 `OK` + 失败文案（可观测），不抛到 agent loop。
+- **缺省 / 未注入 vision**：工具仍可装配与调用，返回 `OK` + 明确英文失败文案（vision client not configured），**不崩溃**；调用方应结合用户文字继续或 `escalate_to_human`，勿编造图片内容。
+- vision 抛错：同样返回 `OK` + 英文失败文案（可观测），不抛到 agent loop。
 
 ### 未知工具包
 

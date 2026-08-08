@@ -246,7 +246,8 @@ describe("harness tools", () => {
     };
     expect(res.status).toBe("OK");
     expect(res.data.ok).toBe(false);
-    expect(res.data.description).toContain("暂时无法使用图片描述");
+    expect(res.data.description).toMatch(/vision client not configured/i);
+    expect(res.data.description).toMatch(/escalate_to_human/);
     expect(deps.collector.state.toolCalls.image2text).toBe(1);
   });
 
@@ -282,6 +283,7 @@ describe("harness tools", () => {
     expect(failRes.status).toBe("OK");
     expect(failRes.data.ok).toBe(false);
     expect(failRes.data.description).toContain("upstream 503");
-    expect(failRes.data.description).toContain("暂时无法使用图片描述");
+    expect(failRes.data.description).toMatch(/Tool error/i);
+    expect(failRes.data.description).toMatch(/escalate_to_human/);
   });
 });
