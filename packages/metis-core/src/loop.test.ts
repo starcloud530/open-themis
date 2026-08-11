@@ -83,6 +83,64 @@ describe("runAgentLoop", () => {
   });
 });
 
+describe("force-continue", () => {
+  it("requiredExitTool：纯文本不得结束，钉 Forced Function 后成功退出", async () => {
+    const { runAgentLoop } = await import("./loop.js");
+    const { createScriptedModelClient } = await import("./model.js");
+    let calls = 0;
+    const submit = tool({
+      name: "submit_evidence",
+      description: "submit",
+      schema: z.object({ found: z.boolean() }),
+      returnDirectly: true,
+      execute: async () => ({ status: "OK" }),
+    });
+    const client = createScriptedModelClient([
+      { text: "I am done", toolCalls: [], usage: { prompt_tokens: 1, completion_tokens: 1 } },
+      {
+        text: "",
+        toolCalls: [
+          {
+            id: "c1",
+            name: "submit_evidence",
+            arguments: JSON.stringify({ found: false }),
+          },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      },
+    ]);
+    const result = await runAgentLoop(
+      {
+        model: { provider: "mock", model: "x" },
+        modelClient: {
+          async chat(messages, tools, options) {
+            calls += 1;
+            const opts = typeof options === "object" && options && !(options instanceof AbortSignal)
+              ? options
+              : {};
+            if (calls === 2) {
+              expect(opts.toolChoice).toEqual({
+                type: "function",
+                function: { name: "submit_evidence" },
+              });
+              expect(opts.parallelToolCalls).toBe(false);
+            }
+            return client.chat(messages, tools, options);
+          },
+        },
+        tools: [submit],
+        requiredExitTool: "submit_evidence",
+        budget: { maxTurns: 4 },
+      },
+      "gather evidence",
+      { autoApprove: true },
+    );
+    expect(result.status).toBe("ok");
+    expect(result.turnsUsed).toBeGreaterThanOrEqual(2);
+    expect(result.output.kind).toBe("tool");
+  });
+});
+
 describe("tool factory", () => {
   it("zod schema 可解析", () => {
     const t = tool({

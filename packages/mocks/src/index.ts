@@ -319,6 +319,44 @@ export function createMemoryStore(templates: QaTemplate[] = seedTemplates): Stor
       async upsert(t) {
         templates.push(t);
       },
+      async searchByKeywords(groupId, keywordsText, limit) {
+        const group = templates.filter((x) => x.group_id === groupId);
+        const kws = keywordsText.trim().split(/\s+/).filter(Boolean);
+        if (kws.length === 0 || limit <= 0) return [];
+        const cjkRe = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/u;
+        return group
+          .map((t) => {
+            const fields = [...t.questions, ...t.answers];
+            const snippets: string[] = [];
+            let score = 0;
+            for (const kw of kws) {
+              let hit = false;
+              for (const field of fields) {
+                const matched = cjkRe.test(kw)
+                  ? field.toLowerCase().includes(kw.toLowerCase())
+                  : new RegExp(
+                      `(?:^|[^\\p{L}\\p{N}])${kw.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?:$|[^\\p{L}\\p{N}])`,
+                      "iu",
+                    ).test(field);
+                if (matched) {
+                  hit = true;
+                  if (!snippets.includes(field)) snippets.push(field.slice(0, 160));
+                }
+              }
+              if (hit) score += 1;
+            }
+            return {
+              family: t.family,
+              score,
+              matched_snippets: snippets.slice(0, 6),
+              example_questions: t.questions.slice(0, 3),
+              approved_answers: t.answers.slice(0, 3),
+            };
+          })
+          .filter((h) => h.score > 0)
+          .sort((a, b) => b.score - a.score || a.family.localeCompare(b.family))
+          .slice(0, limit);
+      },
     },
     docs: {
       async upsert(d) {
@@ -340,12 +378,12 @@ export function createMemoryStore(templates: QaTemplate[] = seedTemplates): Stor
 // ---------------------------------------------------------------------------
 
 /**
- * 启发式脚本：先查话术（强命中即引用 template 证据 submit），
- * 弱命中转查 kb（有证据即引用 kb 证据 submit），全空转人工。
- * 行为对齐 v1.1 固定管道的 mock 语义，但经由真实工具协议与证据校验。
+ * 启发式脚本（两阶段）：search_templates → submit_evidence → submit_reply；
+ * 无证据则 found=false 结束（input_type=1）。
  */
 export function createMockCsModelClient(): ModelClient {
   let counter = 0;
+  let locked: Array<{ kind: "template" | "kb"; id: string; quote: string }> | null = null;
   const call = (name: string, args: unknown): ModelResponse => ({
     text: "",
     toolCalls: [{ id: `mock_call_${++counter}`, name, arguments: JSON.stringify(args) }],
@@ -353,8 +391,8 @@ export function createMockCsModelClient(): ModelClient {
   });
 
   return {
-    async chat(messages) {
-      // 从消息流恢复已执行工具的结果（call_id → name 映射来自 assistant.tool_calls）
+    async chat(messages, tools = []) {
+      const toolNames = new Set((tools ?? []).map((t) => t.function.name));
       const nameById = new Map<string, string>();
       const results = new Map<string, unknown>();
       for (const m of messages) {
@@ -371,41 +409,91 @@ export function createMockCsModelClient(): ModelClient {
           }
         }
       }
-      // 多轮/重试时历史里有多条 user 消息，任务恒为最后一条 "User message:" 前缀消息
       const taskMsg =
         [...messages].reverse().find((m) => m.role === "user" && m.content.startsWith("User message:"))
           ?.content ??
         [...messages].reverse().find((m) => m.role === "user")?.content ??
         "";
       const query = /User message: (.*)/.exec(taskMsg)?.[1] ?? taskMsg;
+      // Drop ultra-common words so loose substring keyword search does not false-hit (e.g. "how" → cancel).
+      const STOP = new Set([
+        "how", "do", "does", "did", "i", "my", "me", "the", "a", "an", "to", "is", "are",
+        "long", "take", "please", "can", "you", "what", "why", "where", "when", "there", "a",
+      ]);
+      const keywords =
+        query
+          .replace(/[^\p{L}\p{N}\s]/gu, " ")
+          .trim()
+          .split(/\s+/)
+          .filter((w) => w.length > 2 && !STOP.has(w.toLowerCase()))
+          .join(" ") || query;
 
-      const templatesRes = results.get("search_templates") as
-        | { data?: Array<{ family: string; score: number; approved_answers: string[] }> }
-        | undefined;
-      if (!templatesRes) return call("search_templates", { query });
-
-      const top = templatesRes.data?.[0];
-      if (top && top.score >= 0.5) {
-        const answer = top.approved_answers[0] ?? "";
-        return call("submit_reply", {
-          reply: answer,
-          evidence: [{ kind: "template", id: top.family, quote: answer }],
-        });
+      // Phase 2
+      if (toolNames.has("submit_reply") && !toolNames.has("submit_evidence")) {
+        const first = locked?.[0];
+        if (first?.kind === "template") {
+          return call("submit_reply", {
+            reply: first.quote,
+            evidence: [first],
+            disposition: "auto_send",
+          });
+        }
+        if (first?.kind === "kb") {
+          return call("submit_reply", {
+            reply: `Based on our docs: ${first.quote}`,
+            evidence: [first],
+          });
+        }
+        if (toolNames.has("escalate_to_human")) {
+          return call("escalate_to_human", { reason: "no_evidence" });
+        }
+        return { text: "", toolCalls: [], usage: { prompt_tokens: 1, completion_tokens: 1 } };
       }
 
+      // Phase 1
+      const templatesRes = results.get("search_templates") as
+        | {
+            status?: string;
+            data?: Array<{
+              family: string;
+              score: number;
+              approved_answers: string[];
+              matched_snippets?: string[];
+            }>;
+          }
+        | undefined;
+      if (!templatesRes) {
+        return call("search_templates", { keywords_text: keywords, limit: 20 });
+      }
+
+      const evidenceRes = results.get("submit_evidence") as { status?: string } | undefined;
+      if (evidenceRes?.status === "OK") {
+        // Loop should have ended; if not, stop with found=false once
+        return call("submit_evidence", { found: false, evidence: [] });
+      }
+
+      const top = templatesRes.data?.[0];
+      if (top && top.score > 0) {
+        const quote =
+          top.approved_answers[0] ??
+          top.matched_snippets?.[0] ??
+          top.family;
+        locked = [{ kind: "template", id: top.family, quote }];
+        return call("submit_evidence", { found: true, evidence: locked });
+      }
       const kbRes = results.get("search_kb") as
         | { data?: Array<{ id: string; content: string }> }
         | undefined;
-      if (!kbRes) return call("search_kb", { query });
-
-      const hit = kbRes.data?.[0];
-      if (hit) {
-        return call("submit_reply", {
-          reply: `Based on our docs: ${hit.content}`,
-          evidence: [{ kind: "kb", id: hit.id, quote: hit.content }],
-        });
+      if (!kbRes && toolNames.has("search_kb")) {
+        return call("search_kb", { query: keywords });
       }
-      return call("escalate_to_human", { reason: "no_evidence" });
+      const hit = kbRes?.data?.[0];
+      if (hit) {
+        locked = [{ kind: "kb", id: hit.id, quote: hit.content }];
+        return call("submit_evidence", { found: true, evidence: locked });
+      }
+      locked = [];
+      return call("submit_evidence", { found: false, evidence: [] });
     },
   };
 }

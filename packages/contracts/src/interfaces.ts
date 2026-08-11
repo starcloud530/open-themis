@@ -188,9 +188,28 @@ export interface SessionStore {
   save(session: Session): Promise<void>;
 }
 
+/** Keyword / text-search hit for template families (no embedding). */
+export interface TemplateKeywordHit {
+  family: string;
+  score: number;
+  /** Highlight snippets from matched questions/answers */
+  matched_snippets: string[];
+  example_questions: string[];
+  approved_answers: string[];
+}
+
 export interface TemplateStore {
   byGroup(groupId: string): Promise<QaTemplate[]>;
   upsert(template: QaTemplate): Promise<void>;
+  /**
+   * Space-separated keywords → ranked families with highlight snippets.
+   * `limit` defaults to 20 at the tool layer; store implementations should honor the passed limit.
+   */
+  searchByKeywords(
+    groupId: string,
+    keywordsText: string,
+    limit: number,
+  ): Promise<TemplateKeywordHit[]>;
 }
 
 export interface DocStore {
@@ -298,6 +317,6 @@ export interface ThemisDeps {
   memory: Memory;
   /** Per-group effective config resolver (deepMerge of global + assets/{groupId}/config.yaml) */
   groupConfig: GroupConfigResolver;
-  /** Optional embed client for template semantic search (HTTP + harness) */
+  /** Optional embed client for KB/RAG indexing & vector recall (not template search) */
   embedClient?: EmbedClient;
 }

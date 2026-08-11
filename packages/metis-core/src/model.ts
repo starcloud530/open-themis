@@ -1,4 +1,12 @@
-import type { ChatMessage, ModelClient, ModelConfig, ModelResponse, ModelToolCall, ModelToolDef } from "./types.js";
+import type {
+  ChatMessage,
+  ModelClient,
+  ModelConfig,
+  ModelResponse,
+  ModelToolCall,
+  ModelToolDef,
+} from "./types.js";
+import { normalizeModelCallOptions } from "./types.js";
 
 interface OpenAiResponse {
   choices?: Array<{
@@ -136,14 +144,19 @@ function createOpenAiClient(config: ModelConfig): ModelClient {
   }
 
   return {
-    async chat(messages, tools, signal) {
+    async chat(messages, tools, options) {
+      const opts = normalizeModelCallOptions(options);
       const body: Record<string, unknown> = {
         model: config.model,
         messages: toWireMessages(messages),
       };
-      if (tools.length > 0) body.tools = tools;
+      if (tools.length > 0) {
+        body.tools = tools;
+        if (opts.toolChoice !== undefined) body.tool_choice = opts.toolChoice;
+        if (opts.parallelToolCalls !== undefined) body.parallel_tool_calls = opts.parallelToolCalls;
+      }
 
-      const data = await request(body, signal);
+      const data = await request(body, opts.signal);
       const message = data.choices?.[0]?.message;
       return {
         text: message?.content ?? "",
@@ -155,14 +168,19 @@ function createOpenAiClient(config: ModelConfig): ModelClient {
       };
     },
 
-    async stream(messages, tools, onDelta, signal) {
+    async stream(messages, tools, onDelta, options) {
+      const opts = normalizeModelCallOptions(options);
       const body: Record<string, unknown> = {
         model: config.model,
         messages: toWireMessages(messages),
         stream: true,
         stream_options: { include_usage: true },
       };
-      if (tools.length > 0) body.tools = tools;
+      if (tools.length > 0) {
+        body.tools = tools;
+        if (opts.toolChoice !== undefined) body.tool_choice = opts.toolChoice;
+        if (opts.parallelToolCalls !== undefined) body.parallel_tool_calls = opts.parallelToolCalls;
+      }
 
       const response = await fetch(endpoint(baseUrl, "/chat/completions"), {
         method: "POST",
@@ -171,7 +189,7 @@ function createOpenAiClient(config: ModelConfig): ModelClient {
           ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
         },
         body: JSON.stringify(body),
-        signal,
+        signal: opts.signal,
       });
       if (!response.ok) {
         throw new Error(`Model stream failed: ${response.status} ${await response.text()}`);

@@ -1,7 +1,6 @@
 import type {
   CsAgent,
   CsAgentResult,
-  EmbedClient,
   GateState,
   GroupConfigResolver,
   Guard,
@@ -34,35 +33,28 @@ export interface CsAgentOptions {
   guard: Guard | null;
   /** 注入模型客户端（评测脚本化 mock）；缺省按 llm 配置创建 OpenAI 兼容客户端 */
   modelClient?: ModelClient;
-  /** 可选：话术库语义检索 */
-  embedClient?: EmbedClient;
   /** Vision captioner for image2text tool; omit when vision is disabled */
   vision?: VisionClient | null;
 }
 
-// Tool call order is model-chosen; the hard evidence gate is the safety lever.
-const BASE_SYSTEM_PROMPT = `You are a customer service agent. Handle the user's message end-to-end.
+const PHASE1_SYSTEM_PROMPT = `You are a customer service agent in Phase 1 (evidence gathering).
 
 Rules:
-- Prefer the template library when the question looks FAQ-like or policy-related — it contains canned
-  replies even for image-only, empty, or seemingly meaningless messages.
-- search_kb is appropriate when the question is clearly knowledge-base oriented; cite what you retrieve.
-- Do not escalate without searching for usable evidence (templates and/or KB as appropriate).
-- Ground every answer in evidence: cite template families and/or KB chunks you actually retrieved.
-- You may rephrase approved template answers naturally, but NEVER invent facts, prices, links, or policies beyond the evidence.
-- If both template and KB searches turn up nothing usable, call escalate_to_human. Never guess.
-- Never promise refunds, compensation, or account changes.
-- Reply in the user's language.
-- You MUST end the run by calling submit_reply (with evidence) or escalate_to_human.
+- Search the template library (and KB when appropriate) for usable canned answers.
+- You MUST end this phase by calling submit_evidence exactly once successfully.
+- Do NOT call submit_reply in this phase (it is not available).
+- When you have usable text from search results: found=true and copy verbatim contiguous substrings into evidence quotes.
+- When nothing usable exists after searching: found=false with evidence=[].
+- Never invent quotes. Never end with plain text without submit_evidence.`;
 
-Delivery judgment (submit_reply "disposition"):
-- Set "auto_send" when a template fully covers the question and your reply stays within its approved
-  answers (rephrasing/translation is fine) — even if you also cite KB chunks for extra confidence.
-- Set "needs_human_review" when you are unsure, or the reply meaningfully goes beyond canned answers.
-- Your judgment is verified by the system: "auto_send" only takes effect with template evidence, and
-  ONLY when every evidence entry carries a "quote" — a verbatim excerpt copied exactly from the search
-  results backing your reply. The system checks quotes against what was actually retrieved; a missing
-  or altered quote sends the reply to human review instead.`;
+const PHASE2_SYSTEM_PROMPT = `You are a customer service agent in Phase 2 (reply).
+
+Rules:
+- Evidence is already locked from Phase 1. Do NOT search again.
+- Ground your reply only in the submitted evidence. Never invent facts beyond it.
+- You MUST end by calling submit_reply (or escalate_to_human when configured and necessary).
+- Reply in the user's language.
+- Delivery judgment (submit_reply disposition): auto_send only when a template fully covers the question and quotes are verbatim; otherwise needs_human_review.`;
 
 function toMetisHistory(history: MemoryMessage[]): MetisChatMessage[] {
   return history
@@ -70,15 +62,6 @@ function toMetisHistory(history: MemoryMessage[]): MetisChatMessage[] {
     .map((m) => ({ role: m.role, content: m.content }));
 }
 
-/**
- * 处置判定：Agent 的交付判断（disposition）保守方向恒采纳、激进方向须验证，
- * 不表态时回退证据规则。到这里 guard 已过（硬 gate 在前）。
- *
- * 判 0（自动发出）是三重门槛的交集：
- * 1. 每条证据都带 quote —— 原文摘录已在工具层通过"逐字在召回内容里"校验，能出现即已验证；
- * 2. 话术证据背书 —— auto_send 至少一条话术证据；不表态则须全为话术证据；
- * 3. Agent 未自降级（needs_human_review 恒判 2）。
- */
 function deriveInputType(state: GateState): InputType {
   if (state.disposition === "needs_human_review") return 2;
   const fullyQuoted =
@@ -96,19 +79,6 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
       const group = opts.groupConfig(input.groupId);
       const agentCfg = group.agent;
       const collector = createCollector();
-      const tools = collectTools(agentCfg.tools, {
-        groupId: input.groupId,
-        templates: opts.templates,
-        rag: opts.rag,
-        collector,
-        gate: { require_evidence: agentCfg.gate.require_evidence },
-        embedClient: opts.embedClient,
-        vision: opts.vision,
-      });
-
-      const systemPrompt = agentCfg.system_prompt_suffix
-        ? `${BASE_SYSTEM_PROMPT}\n\nBusiness context:\n${agentCfg.system_prompt_suffix}`
-        : BASE_SYSTEM_PROMPT;
 
       const model: ModelConfig = {
         provider: opts.llm.provider === "mock" ? "mock" : "openai",
@@ -132,6 +102,7 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
       const maxRetries = agentCfg.gate.max_retries;
       let retryHistory: MetisChatMessage[] = [];
       let lastReason = "unknown";
+      const maxTurnsTotal = agentCfg.max_iterations;
 
       for (let attempt = 1; attempt <= maxRetries + 1; attempt += 1) {
         if (attempt > 1) collector.resetRun();
@@ -143,34 +114,126 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
         });
         const bridge = createTraceBridge(input.trace);
 
-        const result = await runAgentLoop(
+        const phase1Prompt = agentCfg.system_prompt_suffix
+          ? `${PHASE1_SYSTEM_PROMPT}\n\nBusiness context:\n${agentCfg.system_prompt_suffix}`
+          : PHASE1_SYSTEM_PROMPT;
+
+        const phase1Tools = collectTools(agentCfg.tools, {
+          groupId: input.groupId,
+          templates: opts.templates,
+          rag: opts.rag,
+          collector,
+          gate: { require_evidence: agentCfg.gate.require_evidence },
+          vision: opts.vision,
+        }, { phase: "evidence" });
+
+        const phase1 = await runAgentLoop(
           {
             model,
             modelClient: opts.modelClient,
-            tools,
-            systemPrompt,
-            budget: { maxTurns: agentCfg.max_iterations },
+            tools: phase1Tools,
+            systemPrompt: phase1Prompt,
+            budget: { maxTurns: maxTurnsTotal },
+            requiredExitTool: "submit_evidence",
+            defaultToolChoice: "auto",
+            defaultParallelToolCalls: true,
           },
           task,
           {
-            sessionId: `${input.conversationId}_a${attempt}`,
+            sessionId: `${input.conversationId}_a${attempt}_p1`,
             autoApprove: true,
             history: [...baseHistory, ...retryHistory],
             onEvent: bridge.onEvent,
           },
         );
-        usage.prompt_tokens += result.usage.prompt_tokens;
-        usage.completion_tokens += result.usage.completion_tokens;
+        usage.prompt_tokens += phase1.usage.prompt_tokens;
+        usage.completion_tokens += phase1.usage.completion_tokens;
 
-        if (result.status !== "ok") {
-          lastReason = `run_${result.status}:${bridge.lastError() ?? "unknown"}`;
-          runSpan?.end({ status: result.status }, { tokens: result.usage, error: lastReason });
+        if (phase1.status !== "ok") {
+          lastReason = `run_${phase1.status}:${bridge.lastError() ?? "unknown"}`;
+          runSpan?.end({ status: phase1.status, phase: 1 }, { tokens: phase1.usage, error: lastReason });
           if (attempt <= maxRetries) {
             recordRetry(input.trace, attempt, lastReason);
             retryHistory = buildRetryHistory(
               retryHistory,
-              result.output.kind === "text" ? result.output.text : null,
-              "⚠️ Your previous run failed to finish (budget or model error). Be concise: search once, then submit_reply or escalate_to_human.",
+              phase1.output.kind === "text" ? phase1.output.text : null,
+              "⚠️ Previous run failed. Search once, then submit_evidence.",
+            );
+            continue;
+          }
+          break;
+        }
+
+        if (collector.noEvidence) {
+          runSpan?.end(
+            { gate_ok: true, no_evidence: true, tool_calls: collector.state.toolCalls },
+            { tokens: phase1.usage },
+          );
+          return {
+            outcome: "escalate",
+            reply: null,
+            evidence: [],
+            matchedType: null,
+            inputType: 1,
+            attempts: attempt,
+            usage,
+            gateReason: "no_evidence_found",
+          };
+        }
+
+        if (!collector.evidenceAccepted) {
+          lastReason = "phase1_no_evidence_submit";
+          runSpan?.end({ gate_ok: false, gate_reason: lastReason }, { tokens: phase1.usage, error: lastReason });
+          if (attempt <= maxRetries) {
+            recordRetry(input.trace, attempt, lastReason);
+            retryHistory = buildRetryHistory(retryHistory, null, "⚠️ You must call submit_evidence successfully.");
+            continue;
+          }
+          break;
+        }
+
+        const turnsLeft = Math.max(1, maxTurnsTotal - phase1.turnsUsed);
+        const phase2Tools = collectTools(agentCfg.tools, {
+          groupId: input.groupId,
+          templates: opts.templates,
+          rag: opts.rag,
+          collector,
+          gate: { require_evidence: agentCfg.gate.require_evidence },
+          vision: opts.vision,
+        }, { phase: "reply" });
+
+        const phase2History = phase1.messages.filter((m) => m.role !== "system");
+        const phase2 = await runAgentLoop(
+          {
+            model,
+            modelClient: opts.modelClient,
+            tools: phase2Tools,
+            systemPrompt: PHASE2_SYSTEM_PROMPT,
+            budget: { maxTurns: turnsLeft },
+            requiredExitTool: "submit_reply",
+            defaultToolChoice: "auto",
+            defaultParallelToolCalls: false,
+          },
+          "Evidence is locked. Based only on the submitted evidence, call submit_reply (or escalate_to_human if configured and needed).",
+          {
+            sessionId: `${input.conversationId}_a${attempt}_p2`,
+            autoApprove: true,
+            history: phase2History,
+            onEvent: bridge.onEvent,
+          },
+        );
+        usage.prompt_tokens += phase2.usage.prompt_tokens;
+        usage.completion_tokens += phase2.usage.completion_tokens;
+
+        if (phase2.status !== "ok") {
+          lastReason = `run_${phase2.status}:${bridge.lastError() ?? "unknown"}`;
+          runSpan?.end({ status: phase2.status, phase: 2 }, { tokens: phase2.usage, error: lastReason });
+          if (attempt <= maxRetries) {
+            recordRetry(input.trace, attempt, lastReason);
+            retryHistory = buildRetryHistory(
+              retryHistory,
+              phase2.output.kind === "text" ? phase2.output.text : null,
+              "⚠️ Previous reply phase failed. Call submit_reply based on locked evidence.",
             );
             continue;
           }
@@ -194,8 +257,10 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
             evidence: collector.state.evidence,
             disposition: collector.state.disposition,
             tool_calls: collector.state.toolCalls,
+            turns_phase1: phase1.turnsUsed,
+            turns_phase2: phase2.turnsUsed,
           },
-          { tokens: result.usage, error: verdict.ok ? undefined : verdict.reason },
+          { tokens: { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens }, error: verdict.ok ? undefined : verdict.reason },
         );
 
         if (verdict.ok) {
@@ -235,7 +300,6 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
         }
       }
 
-      // 重试用尽仍不过硬 gate：兜底转人工
       return {
         outcome: "escalate",
         reply: null,
@@ -250,7 +314,6 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
   };
 }
 
-/** gate 不过关：把上一轮产出 + UserWarning 注入下一轮历史（auto-role-gen 模式） */
 function buildRetryHistory(
   prev: MetisChatMessage[],
   lastReply: string | null,
@@ -267,7 +330,6 @@ function recordRetry(trace: TraceHandle | undefined, attempt: number, reason: st
   trace?.startSpan("gate_retry", { attempt, reason }).end({ injected_warning: true });
 }
 
-/** MetisEvent → trace span 桥接：tool_call/tool_result 配对为 kind=tool 的 span；error 事件留存供诊断 */
 function createTraceBridge(trace: TraceHandle | undefined): {
   onEvent: (event: MetisEvent) => void;
   lastError: () => string | null;

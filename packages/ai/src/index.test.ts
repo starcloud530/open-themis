@@ -97,6 +97,14 @@ describe("@themis/ai", () => {
   });
 
   it("高置信英语直通且中文会触发翻译", async () => {
+    const { setLanguageDetector } = await import("./lid.js");
+    setLanguageDetector({
+      detect(text) {
+        if (text.includes("How do I")) return { lang: "en", confidence: 1 };
+        if (/[\u4E00-\u9FFF]/u.test(text)) return { lang: "zh", confidence: 1 };
+        return { lang: "unknown", confidence: 0 };
+      },
+    });
     const chat = vi.fn().mockResolvedValue({ text: "hello", usage: { prompt_tokens: 0, completion_tokens: 0 }, model: "test" });
     const translator = createTranslator({ chat, structured: vi.fn() } as unknown as LlmClient);
     await expect(translator.toEnglish("How do I change the application language settings?")).resolves.toEqual({
@@ -106,9 +114,17 @@ describe("@themis/ai", () => {
     expect(chat).not.toHaveBeenCalled();
     await expect(translator.toEnglish("你好")).resolves.toEqual({ text: "hello", sourceLang: "zh" });
     expect(chat).toHaveBeenCalledOnce();
+    setLanguageDetector(null);
   });
 
   it("法语 query 不会英语直通", async () => {
+    const { setLanguageDetector } = await import("./lid.js");
+    setLanguageDetector({
+      detect(text) {
+        if (text.startsWith("Comment")) return { lang: "fr", confidence: 0.9 };
+        return { lang: "en", confidence: 0.9 };
+      },
+    });
     const chat = vi.fn().mockResolvedValue({ text: "How to change language?", usage: { prompt_tokens: 0, completion_tokens: 0 }, model: "test" });
     const translator = createTranslator({ chat, structured: vi.fn() } as unknown as LlmClient);
     await expect(translator.toEnglish("Comment changer la langue de l'application ?")).resolves.toEqual({
@@ -116,5 +132,21 @@ describe("@themis/ai", () => {
       sourceLang: "fr",
     });
     expect(chat).toHaveBeenCalledOnce();
+    setLanguageDetector(null);
+  });
+
+  it("译文含 CJK 时回退原文（防 hello→你好）", async () => {
+    const { setLanguageDetector } = await import("./lid.js");
+    setLanguageDetector({
+      detect(text) {
+        if (text === "hello") return { lang: "nl", confidence: 0.5 };
+        if (/[\u4E00-\u9FFF]/u.test(text)) return { lang: "zh", confidence: 1 };
+        return { lang: "en", confidence: 0.9 };
+      },
+    });
+    const chat = vi.fn().mockResolvedValue({ text: "你好", usage: { prompt_tokens: 0, completion_tokens: 0 }, model: "test" });
+    const translator = createTranslator({ chat, structured: vi.fn() } as unknown as LlmClient);
+    await expect(translator.toEnglish("hello")).resolves.toEqual({ text: "hello", sourceLang: "nl" });
+    setLanguageDetector(null);
   });
 });

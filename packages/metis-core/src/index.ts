@@ -20,11 +20,15 @@ export type {
   AgentConfig,
   ChatMessage,
   MetisTool,
+  ModelCallOptions,
   ModelClient,
   ModelConfig,
   ModelResponse,
   ModelToolCall,
   RunBudget,
   RunOptions,
+  ToolChoiceOption,
   ToolContext,
 } from "./types.js";
+export { normalizeModelCallOptions } from "./types.js";
+export type { LoopResult } from "./loop.js";

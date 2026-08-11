@@ -3,6 +3,7 @@ import { createMemoryStore } from "@themis/mocks";
 import { createMongoStore } from "./mongo.js";
 
 export { createMongoStore } from "./mongo.js";
+export { searchTemplatesByKeywords } from "./keyword-search.js";
 export {
   MySqlDocStore,
   MySqlSessionStore,
