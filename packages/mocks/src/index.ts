@@ -463,6 +463,8 @@ export function createMockCsModelClient(): ModelClient {
           }
         | undefined;
       if (!templatesRes) {
+        // New Phase1 run (shared ModelClient across tests) — clear prior lock
+        locked = null;
         return call("search_templates", { keywords_text: keywords, limit: 20 });
       }
 
