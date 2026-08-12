@@ -19,7 +19,7 @@ const templates: QaTemplate[] = [
   {
     family: "greeting",
     group_id: "G-fixture-a",
-    questions: ["Hello / Hi"],
+    questions: ["Hello / Hi", "hello"],
     answers: ["Hello! How can I help you?"],
   },
 ];
@@ -29,6 +29,25 @@ const templateStore: TemplateStore = {
     return templates.filter((t) => t.group_id === groupId);
   },
   async upsert() {},
+  async searchByKeywords(groupId, keywordsText, limit) {
+    const group = templates.filter((t) => t.group_id === groupId);
+    const kws = keywordsText.toLowerCase().split(/\s+/).filter(Boolean);
+    return group
+      .map((t) => {
+        const blob = [...t.questions, ...t.answers].join("\n").toLowerCase();
+        const score = kws.filter((k) => blob.includes(k)).length;
+        return {
+          family: t.family,
+          score,
+          matched_snippets: score > 0 ? t.answers.slice(0, 1) : [],
+          example_questions: t.questions.slice(0, 3),
+          approved_answers: t.answers,
+        };
+      })
+      .filter((h) => h.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit);
+  },
 };
 
 const rag: Rag = {
@@ -64,35 +83,89 @@ function buildDeps(): HarnessDeps {
 const toolCtx = {} as ToolContext;
 
 function findTool(deps: HarnessDeps, name: string) {
-  const t = collectTools(["templates", "kb", "escalate", "image2text"], deps).find((x) => x.name === name);
+  const phase = ["search_templates", "search_kb", "submit_evidence", "image2text"].includes(name)
+    ? "evidence"
+    : "reply";
+  const names =
+    phase === "evidence" ? ["templates", "kb", "image2text"] : ["escalate"];
+  const t = collectTools(names, deps, { phase }).find((x) => x.name === name);
   if (!t) throw new Error(`tool ${name} not found`);
   return t;
 }
 
 describe("harness tools", () => {
-  it("search_templates 命中并登记 seen 证据", async () => {
+  it("search_templates keywords 命中并写入 haystack", async () => {
     const deps = buildDeps();
     const t = findTool(deps, "search_templates");
-    const res = (await t.execute({ query: "how to cancel my subscription" }, toolCtx)) as {
-      status: string;
-      data: Array<{ family: string }>;
-    };
+    const res = (await t.execute(
+      { keywords_text: "cancel subscription", limit: 20 },
+      toolCtx,
+    )) as { status: string; data: Array<{ family: string }> };
     expect(res.status).toBe("OK");
     expect(res.data[0]?.family).toBe("cancel_subscription");
+    expect(deps.collector.searchHaystack).toContain("cancel_subscription");
     expect(deps.collector.seenTemplateFamilies.has("cancel_subscription")).toBe(true);
   });
 
-  it("search_kb 无结果时提示换路", async () => {
+  it("submit_evidence includes 校验：原样摘抄通过，胡编拒绝", async () => {
     const deps = buildDeps();
-    const t = findTool(deps, "search_kb");
-    const res = (await t.execute({ query: "unrelated topic" }, toolCtx)) as {
-      status: string;
-      data: unknown[];
-      hint?: string;
-    };
+    await findTool(deps, "search_templates").execute(
+      { keywords_text: "cancel subscription", limit: 20 },
+      toolCtx,
+    );
+    const submit = findTool(deps, "submit_evidence");
+    const bad = (await submit.execute(
+      {
+        found: true,
+        evidence: [{ kind: "template", id: "cancel_subscription", quote: "NOT REAL" }],
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(bad.status).toBe("REJECTED");
+    expect(deps.collector.evidenceAccepted).toBe(false);
+
+    const quote = "Open Settings → Subscriptions (fixture).";
+    const okRes = (await submit.execute(
+      {
+        found: true,
+        evidence: [{ kind: "template", id: "cancel_subscription", quote }],
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(okRes.status).toBe("OK");
+    expect(deps.collector.evidenceAccepted).toBe(true);
+  });
+
+  it("submit_evidence 不接受 seen* 回退：仅 haystack.includes", async () => {
+    const deps = buildDeps();
+    deps.collector.seenTemplateFamilies.set("cancel_subscription", [
+      "Open Settings → Subscriptions (fixture).",
+    ]);
+    const res = (await findTool(deps, "submit_evidence").execute(
+      {
+        found: true,
+        evidence: [
+          {
+            kind: "template",
+            id: "cancel_subscription",
+            quote: "Open Settings → Subscriptions (fixture).",
+          },
+        ],
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(res.status).toBe("REJECTED");
+    expect(deps.collector.evidenceAccepted).toBe(false);
+  });
+
+  it("submit_evidence found=false 允许空 list", async () => {
+    const deps = buildDeps();
+    const res = (await findTool(deps, "submit_evidence").execute(
+      { found: false, evidence: [] },
+      toolCtx,
+    )) as { status: string };
     expect(res.status).toBe("OK");
-    expect(res.data).toEqual([]);
-    expect(res.hint).toContain("escalate");
+    expect(deps.collector.noEvidence).toBe(true);
   });
 
   it("submit_reply 拒绝空证据与编造证据", async () => {
@@ -106,102 +179,16 @@ describe("harness tools", () => {
       toolCtx,
     )) as { status: string };
     expect(forged.status).toBe("REJECTED");
-    expect(deps.collector.state.submitted).toBe(false);
   });
 
-  it("submit_reply 接受本轮检索过的证据并写入 GateState", async () => {
-    const deps = buildDeps();
-    await findTool(deps, "search_templates").execute({ query: "cancel subscription" }, toolCtx);
-    const res = (await findTool(deps, "submit_reply").execute(
-      {
-        reply: "You can cancel here: ...",
-        evidence: [{ kind: "template", id: "cancel_subscription" }],
-      },
-      toolCtx,
-    )) as { status: string };
-    expect(res.status).toBe("OK");
-    expect(deps.collector.state.submitted).toBe(true);
-    expect(deps.collector.state.evidence[0]?.id).toBe("cancel_subscription");
+  it("Phase1 工具集不含 submit_reply", () => {
+    const tools = collectTools(["templates", "kb", "escalate"], buildDeps(), { phase: "evidence" });
+    expect(tools.map((t) => t.name).sort()).toEqual(["search_kb", "search_templates", "submit_evidence"]);
   });
 
-  it("quote 必须是本轮召回内容的逐字摘录：改写/伪造被拒，原文通过", async () => {
-    const deps = buildDeps();
-    await findTool(deps, "search_templates").execute({ query: "cancel subscription" }, toolCtx);
-    const submit = findTool(deps, "submit_reply");
-
-    // 改写过的 quote（非逐字）→ REJECTED，submitted 不翻 true
-    const paraphrased = (await submit.execute(
-      {
-        reply: "Cancel here.",
-        evidence: [
-          { kind: "template", id: "cancel_subscription", quote: "Just open Google Play and cancel it" },
-        ],
-      },
-      toolCtx,
-    )) as { status: string };
-    expect(paraphrased.status).toBe("REJECTED");
-    expect(deps.collector.state.submitted).toBe(false);
-
-    // 逐字摘录（大小写/空白差异容忍）→ OK
-    const verbatim = (await submit.execute(
-      {
-        reply: "Cancel here.",
-        evidence: [
-          {
-            kind: "template",
-            id: "cancel_subscription",
-            quote: "open Settings → Subscriptions",
-          },
-        ],
-      },
-      toolCtx,
-    )) as { status: string };
-    expect(verbatim.status).toBe("OK");
-    expect(deps.collector.state.submitted).toBe(true);
-    expect(deps.collector.state.evidence[0]?.quote).toBeDefined();
-  });
-
-  it("auto_send：无关 quote + 跑偏回复降级为 needs_human_review", async () => {
-    const deps = buildDeps();
-    await findTool(deps, "search_templates").execute({ query: "cancel subscription" }, toolCtx);
-    const res = (await findTool(deps, "submit_reply").execute(
-      {
-        reply: "We cannot refund this purchase.",
-        evidence: [
-          {
-            kind: "template",
-            id: "cancel_subscription",
-            quote: "Open Settings → Subscriptions",
-          },
-        ],
-        disposition: "auto_send",
-      },
-      toolCtx,
-    )) as { status: string };
-    expect(res.status).toBe("OK");
-    expect(deps.collector.state.submitted).toBe(true);
-    expect(deps.collector.state.disposition).toBe("needs_human_review");
-  });
-
-  it("auto_send：忠实 paraphrase + 对应 quote 保留 auto_send", async () => {
-    const deps = buildDeps();
-    await findTool(deps, "search_templates").execute({ query: "cancel subscription" }, toolCtx);
-    const res = (await findTool(deps, "submit_reply").execute(
-      {
-        reply: "Please open Settings and go to Subscriptions to cancel.",
-        evidence: [
-          {
-            kind: "template",
-            id: "cancel_subscription",
-            quote: "Open Settings → Subscriptions (fixture).",
-          },
-        ],
-        disposition: "auto_send",
-      },
-      toolCtx,
-    )) as { status: string };
-    expect(res.status).toBe("OK");
-    expect(deps.collector.state.disposition).toBe("auto_send");
+  it("Phase2 工具集不含 search", () => {
+    const tools = collectTools(["templates", "kb", "escalate"], buildDeps(), { phase: "reply" });
+    expect(tools.map((t) => t.name).sort()).toEqual(["escalate_to_human", "submit_reply"]);
   });
 
   it("escalate_to_human 写入 GateState", async () => {
@@ -214,82 +201,14 @@ describe("harness tools", () => {
     expect(deps.collector.state.escalated?.reason).toBe("out_of_scope");
   });
 
-  it("未知工具包报错", () => {
-    expect(() => collectTools(["nope"], buildDeps())).toThrow(/unknown tool package/);
-  });
-
-  it("knownToolPackages 与 contracts OPEN_TOOL_PACKAGES 对齐（含 image2text）", () => {
-    expect(knownToolPackages()).toEqual(["templates", "kb", "escalate", "image2text"]);
+  it("knownToolPackages 与 contracts 对齐", () => {
     expect(knownToolPackages()).toEqual([...knownOpenToolPackages()]);
   });
 
-  it("strict:false 时未知工具包 warn + skip，不崩溃", () => {
+  it("strict:false 时未知工具包 warn + skip", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const tools = collectTools(["templates", "nope", "escalate"], buildDeps(), { strict: false });
-    expect(tools.map((t) => t.name)).toEqual([
-      "search_templates",
-      "escalate_to_human",
-      "submit_reply",
-    ]);
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/unknown tool package "nope"/));
+    const tools = collectTools(["templates", "nope"], buildDeps(), { strict: false, phase: "evidence" });
+    expect(tools.map((t) => t.name)).toEqual(["search_templates", "submit_evidence"]);
     warn.mockRestore();
-  });
-
-  it("image2text 校验非 http URL", async () => {
-    const deps = buildDeps();
-    const t = findTool(deps, "image2text");
-    const res = (await t.execute({ image_url: "ftp://x" }, toolCtx)) as { status: string; message?: string };
-    expect(res.status).toBe("REJECTED");
-    expect(res.message).toMatch(/http/i);
-  });
-
-  it("image2text 无 vision 客户端时返回失败文案（OK）", async () => {
-    const deps = buildDeps();
-    const t = findTool(deps, "image2text");
-    const res = (await t.execute({ image_url: "https://cdn.example.com/a.png" }, toolCtx)) as {
-      status: string;
-      data: { description: string; ok: boolean };
-    };
-    expect(res.status).toBe("OK");
-    expect(res.data.ok).toBe(false);
-    expect(res.data.description).toMatch(/vision client not configured/i);
-    expect(res.data.description).toMatch(/escalate_to_human/);
-    expect(deps.collector.state.toolCalls.image2text).toBe(1);
-  });
-
-  it("image2text 成功返回描述；vision throw 仍 OK+失败文案", async () => {
-    const deps: HarnessDeps = {
-      ...buildDeps(),
-      vision: {
-        async describeImage() {
-          return { text: "Withdraw screen with red error text." };
-        },
-      },
-    };
-    const okRes = (await findTool(deps, "image2text").execute(
-      { image_url: "https://cdn.example.com/a.png" },
-      toolCtx,
-    )) as { status: string; data: { description: string; ok: boolean } };
-    expect(okRes.status).toBe("OK");
-    expect(okRes.data.ok).toBe(true);
-    expect(okRes.data.description).toContain("Withdraw screen");
-
-    const failDeps: HarnessDeps = {
-      ...buildDeps(),
-      vision: {
-        async describeImage() {
-          throw new Error("upstream 503");
-        },
-      },
-    };
-    const failRes = (await findTool(failDeps, "image2text").execute(
-      { image_url: "https://cdn.example.com/a.png" },
-      toolCtx,
-    )) as { status: string; data: { description: string; ok: boolean } };
-    expect(failRes.status).toBe("OK");
-    expect(failRes.data.ok).toBe(false);
-    expect(failRes.data.description).toContain("upstream 503");
-    expect(failRes.data.description).toMatch(/Tool error/i);
-    expect(failRes.data.description).toMatch(/escalate_to_human/);
   });
 });

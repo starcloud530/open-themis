@@ -4,7 +4,6 @@ import {
   dispositionSchema,
   evidenceSchema,
   knownOpenToolPackages,
-  type EmbedClient,
   type Evidence,
   type OpenToolPackage,
   type Rag,
@@ -14,7 +13,6 @@ import {
 import { tokenOverlapCoverage } from "@themis/text";
 import type { Collector } from "./collector.js";
 import { ok, rejected } from "./toolfail.js";
-import { searchTemplateFamilies } from "./template-search.js";
 
 /** 工具构建依赖：按单次请求绑定（collector 每个请求独立） */
 export interface HarnessDeps {
@@ -23,8 +21,6 @@ export interface HarnessDeps {
   rag: Rag;
   collector: Collector;
   gate: { require_evidence: boolean };
-  /** 可选：话术库语义检索；缺省时仅用 token 重叠 */
-  embedClient?: EmbedClient;
   /** Vision captioner for image2text; null/undefined → tool returns unavailable text (passthrough) */
   vision?: VisionClient | null;
 }
@@ -36,7 +32,14 @@ export interface CollectToolsOptions {
    * When false, unknown packages are skipped with a console.warn (observable, non-fatal).
    */
   strict?: boolean;
+  /** Phase1: mount submit_evidence instead of submit_reply */
+  phase?: "evidence" | "reply";
+  /** Phase2: whether escalate package tools are included when listed in names */
+  includeEscalate?: boolean;
 }
+
+const DEFAULT_TEMPLATE_LIMIT = 20;
+const MAX_TEMPLATE_LIMIT = 50;
 
 const IMAGE2TEXT_UNAVAILABLE =
   "Tool unavailable: vision client not configured. Cannot describe images for now; continue from the user's text or escalate_to_human.";
@@ -86,38 +89,43 @@ function searchTemplatesTool(deps: HarnessDeps): MetisTool {
   return tool({
     name: "search_templates",
     description:
-      "Search the canned-reply (QA template) library of this business line (exact/normalized match first, " +
-      "then semantic similarity when embedding is configured, otherwise keyword token overlap). " +
-      "Returns the top matching template families with their example questions and approved answers. " +
-      "Use the returned family id as evidence when submitting a reply based on a template.",
+      "Search the canned-reply (QA template) library with space-separated keywords (Mongo/text highlight). " +
+      "Pass keywords_text like \"hello greeting\" or \"vip cancel\". Returns matching families with " +
+      "matched_snippets — copy snippets verbatim later into submit_evidence quotes.",
     schema: z.object({
-      query: z
+      keywords_text: z
         .string()
-        .describe("Search query: prefer English if the translator ran; otherwise pass user text as-is"),
+        .describe("Space-separated keywords extracted from the user question (prefer English)"),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_TEMPLATE_LIMIT)
+        .optional()
+        .describe(`Max families to return (default ${DEFAULT_TEMPLATE_LIMIT}, max ${MAX_TEMPLATE_LIMIT})`),
     }),
-    execute: async ({ query }) => {
+    execute: async ({ keywords_text, limit }) => {
       deps.collector.countToolCall("search_templates");
-      const templates = await deps.templates.byGroup(deps.groupId);
-      const hits = await searchTemplateFamilies(templates, query, 3, {
-        embedClient: deps.embedClient,
-      });
+      const topK = Math.min(limit ?? DEFAULT_TEMPLATE_LIMIT, MAX_TEMPLATE_LIMIT);
+      const hits = await deps.templates.searchByKeywords(deps.groupId, keywords_text, topK);
 
       for (const h of hits) {
-        const t = templates.find((x) => x.family === h.family);
-        if (t) deps.collector.seenTemplateFamilies.set(t.family, t.answers);
+        deps.collector.seenTemplateFamilies.set(h.family, h.approved_answers);
       }
 
+      const payload = hits.map((h) => ({
+        family: h.family,
+        score: h.score,
+        matched_snippets: h.matched_snippets,
+        example_questions: h.example_questions,
+        approved_answers: h.approved_answers,
+      }));
+      deps.collector.appendSearchText(JSON.stringify(payload));
+
       if (hits.length === 0) {
-        return ok([], "No template matched. Try search_kb, or escalate_to_human if the topic is out of scope.");
+        return ok([], "No template matched. Try different keywords or search_kb.");
       }
-      return ok(
-        hits.map(({ family, score, example_questions, approved_answers }) => ({
-          family,
-          score,
-          example_questions,
-          approved_answers,
-        })),
-      );
+      return ok(payload);
     },
   });
 }
@@ -138,16 +146,66 @@ function searchKbTool(deps: HarnessDeps): MetisTool {
       deps.collector.countToolCall("search_kb");
       const { hits } = await deps.rag.retrieve({ groupId: deps.groupId, query });
       for (const h of hits) deps.collector.seenKbIds.set(h.chunk_id, h.content);
+      const payload = hits.map((h) => ({
+        id: h.chunk_id,
+        score: Number(h.score.toFixed(2)),
+        content: h.content,
+      }));
+      deps.collector.appendSearchText(JSON.stringify(payload));
       if (hits.length === 0) {
-        return ok([], "No KB evidence found. If templates also have nothing, escalate_to_human.");
+        return ok([], "No KB evidence found. Try other keywords or submit_evidence with found=false.");
       }
-      return ok(
-        hits.map((h) => ({
-          id: h.chunk_id,
-          score: Number(h.score.toFixed(2)),
-          content: h.content,
-        })),
-      );
+      return ok(payload);
+    },
+  });
+}
+
+function submitEvidenceTool(deps: HarnessDeps): MetisTool {
+  return tool({
+    name: "submit_evidence",
+    description:
+      "End Phase 1 by submitting evidence. HOW TO PASS VALIDATION: first call search_templates " +
+      "(and/or search_kb), then copy a contiguous verbatim substring from the tool return text into " +
+      "each evidence quote/text — do NOT paraphrase, translate, summarize, or invent. " +
+      "found=true requires a non-empty evidence list whose quotes are substrings of prior search results " +
+      "(simple includes check). found=false with empty evidence means nothing usable was found " +
+      "(skips reply phase). On REJECTED, fix the quote from search text; do not invent new wording.",
+    schema: z.object({
+      found: z.boolean().describe("true if usable evidence was found in search results"),
+      evidence: z.array(evidenceSchema).describe(
+        "When found=true: list with kind/id and quote copied verbatim from search tool output. " +
+          "When found=false: empty list [].",
+      ),
+    }),
+    returnDirectly: true,
+    shouldReturn: (result) => (result as { status?: string })?.status === "OK",
+    execute: async ({ found, evidence }) => {
+      deps.collector.countToolCall("submit_evidence");
+      if (!found) {
+        deps.collector.acceptNoEvidence();
+        return ok({ found: false, evidence: [] });
+      }
+      if (evidence.length === 0) {
+        return rejected("found=true requires a non-empty evidence list with verbatim quotes from search results.");
+      }
+      const haystack = deps.collector.searchHaystack;
+      const bad = evidence.filter((e) => {
+        const needle = (e.quote ?? "").trim();
+        if (!needle) return true;
+        // Issue #51: only session search return text (haystack.includes), no seen* fallback
+        return !haystack.includes(needle);
+      });
+      if (bad.length > 0) {
+        return rejected(
+          `Evidence includes() check failed for: ${bad.map((e) => `${e.kind}:${e.id}`).join(", ")}. ` +
+            "Copy a contiguous substring exactly from prior search_templates/search_kb JSON output into quote.",
+        );
+      }
+      for (const e of evidence) {
+        if (e.kind === "template") deps.collector.seenTemplateFamilies.set(e.id, deps.collector.seenTemplateFamilies.get(e.id) ?? []);
+      }
+      deps.collector.acceptEvidence(evidence);
+      return ok({ found: true, evidence });
     },
   });
 }
@@ -301,12 +359,8 @@ function submitReplyTool(deps: HarnessDeps): MetisTool {
 
 /**
  * 开源默认工具包注册表（键与 `@themis/contracts` 的 `OPEN_TOOL_PACKAGES` 对齐）。
- * 组配置 `agent.tools` 按名装配；`submit_reply` 恒定挂载（Run 的唯一合法出口之一）。
- *
- * - templates → search_templates
- * - kb → search_kb
- * - escalate → escalate_to_human
- * - image2text → image2text（可插拔 VisionClient；缺省返回不可用文案，不崩溃）
+ * - phase=evidence：search* + submit_evidence（无 submit_reply / escalate）
+ * - phase=reply（默认）：配置的包 + submit_reply（escalate 仅当包名包含）
  */
 const PACKAGES: Record<OpenToolPackage, (deps: HarnessDeps) => MetisTool[]> = {
   templates: (deps) => [searchTemplatesTool(deps)],
@@ -321,8 +375,11 @@ export function collectTools(
   options?: CollectToolsOptions,
 ): MetisTool[] {
   const strict = options?.strict ?? true;
+  const phase = options?.phase ?? "reply";
   const tools: MetisTool[] = [];
   for (const name of names) {
+    if (phase === "evidence" && name === "escalate") continue;
+    if (phase === "reply" && (name === "templates" || name === "kb" || name === "image2text")) continue;
     const build = PACKAGES[name as OpenToolPackage];
     if (!build) {
       if (strict) throw new Error(`harness: unknown tool package "${name}"`);
@@ -331,7 +388,11 @@ export function collectTools(
     }
     tools.push(...build(deps));
   }
-  tools.push(submitReplyTool(deps));
+  if (phase === "evidence") {
+    tools.push(submitEvidenceTool(deps));
+  } else {
+    tools.push(submitReplyTool(deps));
+  }
   return tools;
 }
 

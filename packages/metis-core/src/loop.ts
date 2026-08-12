@@ -27,6 +27,10 @@ export interface LoopResult {
   status: "ok" | "error" | "aborted";
   /** 全 Run 累计 token 用量（仅 provider usage 原值，流式响应无 usage 时不计） */
   usage: { prompt_tokens: number; completion_tokens: number };
+  /** Turns consumed (including force-continue rounds) */
+  turnsUsed: number;
+  /** Message transcript for phase handoff */
+  messages: ChatMessage[];
 }
 
 export interface LoopContext {
@@ -267,6 +271,10 @@ export async function runAgentLoop(
   const model = config.modelClient ?? createModelClient(config.model);
   const deadline = Date.now() + budget.timeoutMs;
   const usage = { prompt_tokens: 0, completion_tokens: 0 };
+  const exitTool = config.requiredExitTool;
+  let exitSucceeded = false;
+  let pinExitNext = false;
+  let turnsUsed = 0;
 
   emitEvent(ctx, {
     type: "session_start",
@@ -287,12 +295,36 @@ export async function runAgentLoop(
     }
   };
 
+  const finish = (
+    output: AgentOutput,
+    status: LoopResult["status"],
+  ): LoopResult => ({
+    output,
+    status,
+    usage,
+    turnsUsed,
+    messages: ctx.messages,
+  });
+
   try {
     for (let turn = 0; turn < budget.maxTurns; turn += 1) {
       checkAbort();
+      turnsUsed = turn + 1;
 
       const stats = buildContextStats(ctx.messages, budget.maxTokens);
       emitEvent(ctx, { type: "context_stats", data: stats });
+
+      const forcePin = Boolean(exitTool && pinExitNext && !exitSucceeded);
+      const callOpts = {
+        signal: options.signal,
+        toolChoice: forcePin
+          ? ({ type: "function", function: { name: exitTool! } } as const)
+          : (config.defaultToolChoice ?? "auto"),
+        parallelToolCalls: forcePin
+          ? false
+          : (config.defaultParallelToolCalls ?? true),
+      };
+      pinExitNext = false;
 
       let response;
       if (model.stream) {
@@ -300,12 +332,12 @@ export async function runAgentLoop(
         response = await model.stream(ctx.messages, ctx.toolDefs, (delta) => {
           accumulated += delta;
           emitEvent(ctx, { type: "assistant_delta", data: { text: delta } });
-        }, options.signal);
+        }, callOpts);
         if (!accumulated && response.text) {
           emitEvent(ctx, { type: "assistant_delta", data: { text: response.text } });
         }
       } else {
-        response = await model.chat(ctx.messages, ctx.toolDefs, options.signal);
+        response = await model.chat(ctx.messages, ctx.toolDefs, callOpts);
         if (response.text) {
           emitEvent(ctx, { type: "assistant_delta", data: { text: response.text } });
         }
@@ -315,11 +347,20 @@ export async function runAgentLoop(
         usage.completion_tokens += response.usage.completion_tokens;
       }
 
-      // 自然终止
+      // 零 tool_calls：若尚未完成阶段退出工具 → 强制重续（禁止自然结束）
       if (response.toolCalls.length === 0) {
+        if (exitTool && !exitSucceeded) {
+          ctx.messages.push({ role: "assistant", content: response.text || "" });
+          ctx.messages.push({
+            role: "user",
+            content: `⚠️ You must call the tool \`${exitTool}\` to finish this phase. Do not end with plain text.`,
+          });
+          pinExitNext = true;
+          continue;
+        }
         const output: AgentOutput = { kind: "text", text: response.text };
         emitEvent(ctx, { type: "session_end", data: { status: "ok", output } });
-        return { output, status: "ok", usage };
+        return finish(output, "ok");
       }
 
       // 记录 assistant tool_calls
@@ -330,7 +371,6 @@ export async function runAgentLoop(
       });
 
       // 执行工具；直返工具执行成功且通过 shouldReturn 守门后终止 Run
-      //（校验 REJECTED 时结果已回灌消息流，模型可自纠后重试）
       let directOutput: AgentOutput | null = null;
       for (const call of response.toolCalls) {
         checkAbort();
@@ -358,12 +398,15 @@ export async function runAgentLoop(
               args = {};
             }
             directOutput = { kind: "tool", name: tool.name, args };
+            if (!exitTool || tool.name === exitTool) {
+              exitSucceeded = true;
+            }
           }
         }
       }
       if (directOutput) {
         emitEvent(ctx, { type: "session_end", data: { status: "ok", output: directOutput } });
-        return { output: directOutput, status: "ok", usage };
+        return finish(directOutput, "ok");
       }
     }
 
@@ -380,6 +423,6 @@ export async function runAgentLoop(
       type: "session_end",
       data: { status: aborted ? "aborted" : "error", output: partial },
     });
-    return { output: partial, status: aborted ? "aborted" : "error", usage };
+    return finish(partial, aborted ? "aborted" : "error");
   }
 }

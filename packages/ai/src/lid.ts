@@ -1,101 +1,98 @@
-import { francAll } from "franc-min";
-
-/** ISO 639-3 codes for Latin-script languages common in CS queries (franc-min scope). */
-const LATIN_CANDIDATES = [
-  "eng",
-  "fra",
-  "spa",
-  "deu",
-  "por",
-  "ita",
-  "nld",
-  "ron",
-  "ces",
-  "swe",
-  "pol",
-  "hun",
-  "dan",
-  "fin",
-  "tur",
-] as const;
-
-/** Top trigram score must reach this to treat a Latin language as confident. */
-const HIGH_CONFIDENCE_SCORE = 0.95;
-
-/** Minimum gap between 1st and 2nd candidate to avoid ambiguous passthrough. */
-const MIN_WINNER_MARGIN = 0.15;
-
-const FRANC_TO_SHORT: Record<string, string> = {
-  eng: "en",
-  fra: "fr",
-  spa: "es",
-  deu: "de",
-  por: "pt",
-  ita: "it",
-  nld: "nl",
-  ron: "ro",
-  ces: "cs",
-  swe: "sv",
-  pol: "pl",
-  hun: "hu",
-  dan: "da",
-  fin: "fi",
-  tur: "tr",
-};
+/**
+ * Short-text language ID via Tongue (@desert-ant-labs/tongue).
+ * Injectable override keeps unit tests free of model I/O; Tongue stays as default once loaded.
+ */
 
 export type LanguageDecision =
   | { kind: "english"; lang: "en" }
   | { kind: "translate"; lang: string };
 
-/** Cheap Unicode script fast-path for obvious non-Latin languages. */
-function detectScriptLanguage(text: string): string | null {
-  if (/[\u4E00-\u9FFF\u3400-\u4DBF]/u.test(text)) return "zh";
-  if (/[\u0400-\u04FF]/u.test(text)) return "ru";
-  if (/[\u3040-\u30FF]/u.test(text)) return "ja";
-  if (/[\uAC00-\uD7AF]/u.test(text)) return "ko";
-  return null;
+export interface LanguageDetectResult {
+  lang: string;
+  confidence: number;
 }
 
-function toShortLang(francCode: string): string {
-  if (francCode === "und") return "unknown";
-  return FRANC_TO_SHORT[francCode] ?? francCode;
+export interface LanguageDetector {
+  detect(text: string): LanguageDetectResult;
 }
 
-/**
- * CLD3/lingua-style decision policy on top of franc-min n-gram scores:
- * - high-confidence English → passthrough
- * - confident non-English Latin → translate
- * - low confidence / unknown → translate (fail-open for retrieval quality)
- */
+/** Test override; `null` / clear via setLanguageDetector(null) removes override only. */
+let override: LanguageDetector | undefined;
+let defaultDetector: LanguageDetector | null = null;
+let tongueLoadPromise: Promise<LanguageDetector> | null = null;
+
+/** Test / host override. Pass null to clear the override (Tongue default remains if loaded). */
+export function setLanguageDetector(detector: LanguageDetector | null): void {
+  override = detector ?? undefined;
+}
+
+export function getLanguageDetector(): LanguageDetector | null {
+  return override ?? defaultDetector;
+}
+
+async function loadTongueDetector(): Promise<LanguageDetector> {
+  const { Tongue } = await import("@desert-ant-labs/tongue");
+  const tongue = await Tongue.load();
+  return {
+    detect(text: string): LanguageDetectResult {
+      const trimmed = text.trim();
+      if (!trimmed) return { lang: "unknown", confidence: 0 };
+      const d = tongue.detect(trimmed);
+      const lang = d.language ?? "unknown";
+      const top = d.candidates?.[0]?.probability ?? 0;
+      return { lang, confidence: top };
+    },
+  };
+}
+
+/** Ensure default Tongue detector is ready (honors override if set). */
+export async function ensureLanguageDetector(): Promise<LanguageDetector> {
+  if (override) return override;
+  if (!defaultDetector) {
+    if (!tongueLoadPromise) tongueLoadPromise = loadTongueDetector();
+    defaultDetector = await tongueLoadPromise;
+  }
+  return override ?? defaultDetector;
+}
+
+const scriptFallback: LanguageDetector = {
+  detect(text: string): LanguageDetectResult {
+    const t = text.trim();
+    if (!t) return { lang: "unknown", confidence: 0 };
+    if (/[\u4E00-\u9FFF\u3400-\u4DBF]/u.test(t)) return { lang: "zh", confidence: 1 };
+    if (/[\u0400-\u04FF]/u.test(t)) return { lang: "ru", confidence: 1 };
+    if (/[\u3040-\u30FF]/u.test(t)) return { lang: "ja", confidence: 1 };
+    if (/[\uAC00-\uD7AF]/u.test(t)) return { lang: "ko", confidence: 1 };
+    return { lang: "unknown", confidence: 0 };
+  },
+};
+
+function activeDetector(): LanguageDetector {
+  return override ?? defaultDetector ?? scriptFallback;
+}
+
 export function resolveLanguage(text: string): LanguageDecision {
   const trimmed = text.trim();
   if (!trimmed) return { kind: "translate", lang: "unknown" };
-
-  const scriptLang = detectScriptLanguage(trimmed);
-  if (scriptLang) return { kind: "translate", lang: scriptLang };
-
-  const [[top, topScore] = ["und", 0], [, secondScore] = ["und", 0]] = francAll(trimmed, {
-    only: [...LATIN_CANDIDATES],
-    minLength: 3,
-  });
-  const margin = topScore - secondScore;
-
-  if (top === "eng" && topScore >= HIGH_CONFIDENCE_SCORE && margin >= MIN_WINNER_MARGIN) {
-    return { kind: "english", lang: "en" };
-  }
-
-  if (top !== "und" && top !== "eng" && topScore >= HIGH_CONFIDENCE_SCORE) {
-    return { kind: "translate", lang: toShortLang(top) };
-  }
-
-  return { kind: "translate", lang: top === "eng" ? "unknown" : toShortLang(top) };
+  const { lang } = activeDetector().detect(trimmed);
+  if (lang === "en") return { kind: "english", lang: "en" };
+  return { kind: "translate", lang: lang || "unknown" };
 }
 
 export function detectLanguage(text: string): string {
-  const decision = resolveLanguage(text);
-  return decision.lang;
+  return resolveLanguage(text).lang;
 }
 
 export function isLikelyEnglish(text: string): boolean {
   return resolveLanguage(text).kind === "english";
+}
+
+/**
+ * True when a translation is clearly still not English (CJK / other non-Latin scripts).
+ * Used to reject polluted LLM translations (e.g. hello→你好) without re-LID flakiness on short Latin.
+ */
+export function isNonEnglishText(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  return /[\u4E00-\u9FFF\u3400-\u4DBF\u3040-\u30FF\uAC00-\uD7AF\u0400-\u04FF]/u.test(t);
 }

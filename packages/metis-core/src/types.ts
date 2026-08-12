@@ -42,6 +42,18 @@ export interface MetisTool {
   execute: (args: unknown, ctx: ToolContext) => Promise<unknown>;
 }
 
+/** OpenAI-compatible tool_choice (never use string "required" for pinned exit tools). */
+export type ToolChoiceOption =
+  | "auto"
+  | "none"
+  | { type: "function"; function: { name: string } };
+
+export interface ModelCallOptions {
+  signal?: AbortSignal;
+  toolChoice?: ToolChoiceOption;
+  parallelToolCalls?: boolean;
+}
+
 export interface AgentConfig {
   model: ModelConfig;
   /** 注入自定义模型客户端（评测脚本化 mock / 复用宿主 llm 封装）；缺省按 model 配置创建 */
@@ -50,6 +62,15 @@ export interface AgentConfig {
   systemPrompt?: string;
   cwd?: string;
   budget?: RunBudget;
+  /**
+   * When set, text-only responses (zero tool_calls) before this exit tool succeeds
+   * force-continue with Forced Function tool_choice pinned to this name.
+   */
+  requiredExitTool?: string;
+  /** Default tool_choice when not force-pinning (default auto). */
+  defaultToolChoice?: ToolChoiceOption;
+  /** Default parallel_tool_calls (default true). */
+  defaultParallelToolCalls?: boolean;
 }
 
 export interface RunOptions {
@@ -107,11 +128,25 @@ export interface ModelResponse {
 }
 
 export interface ModelClient {
-  chat(messages: ChatMessage[], tools: ModelToolDef[], signal?: AbortSignal): Promise<ModelResponse>;
+  chat(
+    messages: ChatMessage[],
+    tools: ModelToolDef[],
+    options?: AbortSignal | ModelCallOptions,
+  ): Promise<ModelResponse>;
   stream?(
     messages: ChatMessage[],
     tools: ModelToolDef[],
     onDelta: (text: string) => void,
-    signal?: AbortSignal,
+    options?: AbortSignal | ModelCallOptions,
   ): Promise<ModelResponse>;
+}
+
+export function normalizeModelCallOptions(
+  options?: AbortSignal | ModelCallOptions,
+): ModelCallOptions {
+  if (!options) return {};
+  if (typeof AbortSignal !== "undefined" && options instanceof AbortSignal) {
+    return { signal: options };
+  }
+  return options as ModelCallOptions;
 }

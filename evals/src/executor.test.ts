@@ -59,7 +59,7 @@ describe("runCase（mock 全链路）", () => {
     );
     expect(result.passed).toBe(true);
     expect(result.actual.input_type).toBe(1);
-    expect(result.actual.gate_reason).toBe("escalated:no_evidence");
+    expect(result.actual.gate_reason).toBe("no_evidence_found");
     expect(result.gap).toBeNull();
   });
 
@@ -141,10 +141,12 @@ describe("runCase（mock 全链路）", () => {
   });
 
   it("话术族存在但示例问法非 query 子串 → 归因为字面匹配无法命中", async () => {
+    // Avoid keywords that appear in cancel answers (e.g. "iOS" / "cancel") so keyword
+    // search also misses; case fails and gap probe still attributes literal-router miss.
     const result = await runCase(
       caseOf({
         id: "gap-2",
-        query: "I want to unsubscribe on iOS",
+        query: "I want to unsubscribe from the premium plan",
         expect: { input_type_in: [0], reply_family: "cancel_subscription" },
       }),
       { deps, asserters: ["input_type_match", "reply_family_match"], gapProbe: probe },

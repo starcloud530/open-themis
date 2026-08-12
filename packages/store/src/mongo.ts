@@ -8,6 +8,7 @@ import {
   type Store,
 } from "@themis/contracts";
 import { type Collection, type Document, MongoClient, type WithId } from "mongodb";
+import { searchTemplatesByKeywords } from "./keyword-search.js";
 
 type StoredSession = Session & { _id: string };
 type StoredTemplate = QaTemplate & Document;
@@ -48,6 +49,9 @@ export async function createMongoStore(uri: string): Promise<Store> {
     await Promise.all([
       sessions.createIndex({ conversation_id: 1 }, { unique: true }),
       templates.createIndex({ group_id: 1, family: 1 }, { unique: true }),
+      templates.createIndex({ search_text: "text" }).catch(() => {
+        // text index may already exist with a different name
+      }),
       docs.createIndex({ group_id: 1, doc_id: 1 }, { unique: true }),
       docs.createIndex({ group_id: 1 }),
     ]);
@@ -74,10 +78,48 @@ export async function createMongoStore(uri: string): Promise<Store> {
         },
         async upsert(template) {
           const value = qaTemplateSchema.parse(template);
+          const search_text = [...value.questions, ...value.answers].join("\n");
           await templates.replaceOne(
             { group_id: value.group_id, family: value.family },
-            value,
+            { ...value, search_text },
             { upsert: true },
+          );
+        },
+        async searchByKeywords(groupId, keywordsText, limit) {
+          const q = keywordsText.trim();
+          if (!q || limit <= 0) return [];
+          try {
+            const records = await templates
+              .find(
+                { group_id: groupId, $text: { $search: q } },
+                { projection: { score: { $meta: "textScore" } } },
+              )
+              .sort({ score: { $meta: "textScore" } })
+              .limit(limit)
+              .toArray();
+            if (records.length > 0) {
+              return records.map((record) => {
+                const t = qaTemplateSchema.parse(record);
+                const scoreRaw = (record as unknown as { score?: number }).score;
+                const score = typeof scoreRaw === "number" ? scoreRaw : 1;
+                const snippets = searchTemplatesByKeywords([t], q, 1)[0]?.matched_snippets ?? [];
+                return {
+                  family: t.family,
+                  score,
+                  matched_snippets: snippets,
+                  example_questions: t.questions.slice(0, 3),
+                  approved_answers: t.answers.slice(0, 3),
+                };
+              });
+            }
+          } catch {
+            // $text unavailable → fall through
+          }
+          const all = await scoped(templates, groupId).findMany();
+          return searchTemplatesByKeywords(
+            all.map((record) => qaTemplateSchema.parse(record)),
+            q,
+            limit,
           );
         },
       },

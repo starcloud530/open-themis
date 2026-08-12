@@ -58,6 +58,10 @@ export class MySqlTemplateStore implements TemplateStore {
   async upsert(_template: QaTemplate): Promise<void> {
     return notImplemented();
   }
+
+  async searchByKeywords(_groupId: string, _keywordsText: string, _limit: number) {
+    return notImplemented();
+  }
 }
 
 export class MySqlDocStore implements DocStore {

@@ -198,11 +198,24 @@ export function createLlmClient(
   };
 }
 
-import { detectLanguage, isLikelyEnglish } from "./lid.js";
+import {
+  detectLanguage,
+  ensureLanguageDetector,
+  isLikelyEnglish,
+  isNonEnglishText,
+} from "./lid.js";
 import { maskForTranslation, unmaskAfterTranslation } from "./translate-mask.js";
 
-export { detectLanguage, isLikelyEnglish, resolveLanguage } from "./lid.js";
-export type { LanguageDecision } from "./lid.js";
+export {
+  detectLanguage,
+  ensureLanguageDetector,
+  getLanguageDetector,
+  isLikelyEnglish,
+  isNonEnglishText,
+  resolveLanguage,
+  setLanguageDetector,
+} from "./lid.js";
+export type { LanguageDecision, LanguageDetectResult, LanguageDetector } from "./lid.js";
 export { maskForTranslation, unmaskAfterTranslation } from "./translate-mask.js";
 export type { MaskEntry, MaskResult } from "./translate-mask.js";
 
@@ -228,9 +241,15 @@ export function createTranslator(llm: LlmClient, options: TranslatorOptions = {}
 
   return {
     async toEnglish(text) {
+      await ensureLanguageDetector();
       if (isLikelyEnglish(text)) return { text, sourceLang: "en" };
       const sourceLang = detectLanguage(text);
-      return { ...(await translate(text, "English")), sourceLang };
+      const translated = await translate(text, "English");
+      // Reject polluted translations (e.g. hello→你好): keep original as recall query
+      if (isNonEnglishText(translated.text)) {
+        return { text, sourceLang };
+      }
+      return { text: translated.text, sourceLang };
     },
     translate,
   };

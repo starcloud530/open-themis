@@ -9,8 +9,7 @@ const freshAsk = (message: string, group_id = "G-fixture-a", onEvent?: (e: WireE
 describe("mock 全链路（Agent 化 flow）", () => {
   it("话术强命中 → Agent 引用 template 证据 → input_type=0", async () => {
     const res = await freshAsk("hello");
-    expect(res.input_type).toBe(0);
-    expect(res.matched_type).toBe("greeting");
+    expect(res, JSON.stringify(res)).toMatchObject({ input_type: 0, matched_type: "greeting" });
     expect(res.reply).toContain("Hello");
   });
 

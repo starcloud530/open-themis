@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EmbedClient, QaTemplate } from "@themis/contracts";
-import { tokenize } from "@themis/text";
-import { searchTemplateFamilies } from "./template-search.js";
+import type { QaTemplate } from "@themis/contracts";
+import { searchTemplatesByKeywordsLocal } from "./template-search.js";
 
 const chineseTemplates: QaTemplate[] = [
   {
@@ -28,92 +27,29 @@ const englishTemplates: QaTemplate[] = [
   {
     family: "greeting",
     group_id: "G-fixture",
-    questions: ["Hello there"],
+    questions: ["Hello there", "hello"],
     answers: ["Hi!"],
   },
 ];
 
-/** 可控语义向量：cancel/unsubscribe 同簇，greeting 另一簇 */
-const semanticEmbed: EmbedClient = {
-  dimension: 3,
-  async embed(texts) {
-    return texts.map((text) => {
-      const lower = text.toLowerCase();
-      if (lower.includes("cancel") || lower.includes("unsubscribe") || lower.includes("subscription")) {
-        return [1, 0, 0];
-      }
-      if (lower.includes("hello") || lower.includes("greet") || lower.includes("hi")) {
-        return [0, 1, 0];
-      }
-      return [0, 0, 1];
-    });
-  },
-};
-
-describe("searchTemplateFamilies", () => {
-  it("tokenizes Chinese query into bigrams, not one giant token", () => {
-    const tokens = tokenize("怎么申请退款", { dropStopwords: true });
-    expect(tokens).toContain("怎么");
-    expect(tokens).toContain("申请");
-    expect(tokens).not.toContain("怎么申请退款");
-  });
-
-  it("matches Chinese template families via overlapping bigrams", async () => {
-    const hits = await searchTemplateFamilies(chineseTemplates, "我想申请退款", 2);
-    expect(hits.length).toBeGreaterThan(0);
+describe("searchTemplatesByKeywordsLocal", () => {
+  it("matches Chinese keywords", () => {
+    const hits = searchTemplatesByKeywordsLocal(chineseTemplates, "退款 申请", 2);
     expect(hits[0]?.family).toBe("refund_policy");
-    expect(hits[0]?.score).toBeGreaterThan(0);
+    expect(hits[0]?.matched_snippets.length).toBeGreaterThan(0);
   });
 
-  it("ranks paraphrase via embedding when token overlap is zero", async () => {
-    const hits = await searchTemplateFamilies(
-      englishTemplates,
-      "I'd like to unsubscribe from the service",
-      2,
-      { embedClient: semanticEmbed },
-    );
-    expect(hits[0]?.family).toBe("cancel_subscription");
-    expect(hits[0]?.score).toBeGreaterThan(hits[1]?.score ?? 0);
+  it("matches hello greeting without embed", () => {
+    const hits = searchTemplatesByKeywordsLocal(englishTemplates, "hello greeting", 20);
+    expect(hits.some((h) => h.family === "greeting")).toBe(true);
   });
 
-  it("keeps exact normalized match at rank 1 even when embedding favors another family", async () => {
-    const hits = await searchTemplateFamilies(
-      englishTemplates,
-      "  Hello   there! ",
-      2,
-      { embedClient: semanticEmbed },
-    );
-    expect(hits[0]?.family).toBe("greeting");
-    expect(hits[0]?.score).toBe(1);
-  });
-
-  it("falls back to token overlap when embed client is absent", async () => {
-    const hits = await searchTemplateFamilies(englishTemplates, "cancel my subscription", 2);
+  it("ranks by keyword hit count", () => {
+    const hits = searchTemplatesByKeywordsLocal(englishTemplates, "cancel subscription", 2);
     expect(hits[0]?.family).toBe("cancel_subscription");
   });
 
-  it("reuses embed cache for repeated question texts", async () => {
-    const cache = new Map<string, number[]>();
-    let calls = 0;
-    const countingEmbed: EmbedClient = {
-      dimension: 3,
-      async embed(texts) {
-        calls += 1;
-        return semanticEmbed.embed(texts);
-      },
-    };
-
-    await searchTemplateFamilies(englishTemplates, "unsubscribe please", 2, {
-      embedClient: countingEmbed,
-      embedCache: cache,
-    });
-    const firstCalls = calls;
-    expect(cache.size).toBeGreaterThan(0);
-
-    await searchTemplateFamilies(englishTemplates, "another unsubscribe request", 2, {
-      embedClient: countingEmbed,
-      embedCache: cache,
-    });
-    expect(calls).toBe(firstCalls + 1);
+  it("returns empty when no keyword hits", () => {
+    expect(searchTemplatesByKeywordsLocal(englishTemplates, "zzzznotfound", 5)).toEqual([]);
   });
 });
