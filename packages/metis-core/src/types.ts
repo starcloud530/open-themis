@@ -148,5 +148,5 @@ export function normalizeModelCallOptions(
   if (typeof AbortSignal !== "undefined" && options instanceof AbortSignal) {
     return { signal: options };
   }
-  return options;
+  return options as ModelCallOptions;
 }

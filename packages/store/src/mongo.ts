@@ -100,9 +100,8 @@ export async function createMongoStore(uri: string): Promise<Store> {
             if (records.length > 0) {
               return records.map((record) => {
                 const t = qaTemplateSchema.parse(record);
-                const score = typeof (record as { score?: number }).score === "number"
-                  ? (record as { score: number }).score
-                  : 1;
+                const scoreRaw = (record as unknown as { score?: number }).score;
+                const score = typeof scoreRaw === "number" ? scoreRaw : 1;
                 const snippets = searchTemplatesByKeywords([t], q, 1)[0]?.matched_snippets ?? [];
                 return {
                   family: t.family,

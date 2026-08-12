@@ -205,4 +205,58 @@ describe("createCsAgent", () => {
   it("groupConfigSchema defaults max_iterations=6", () => {
     expect(groupConfigSchema.parse({}).agent.max_iterations).toBe(6);
   });
+
+  it("Phase1+Phase2 共享 max_iterations：预算=3 时 happy path 成功", async () => {
+    const agent = createCsAgent({
+      llm: llmMock(),
+      groupConfig: () => ({
+        ...defaultGroupConfig,
+        agent: {
+          ...defaultGroupConfig.agent,
+          max_iterations: 3,
+          gate: { ...defaultGroupConfig.agent.gate, max_retries: 0 },
+        },
+      }),
+      templates: templateStore,
+      rag,
+      guard: passGuard,
+      modelClient: createScriptedModelClient(happyPath()),
+    });
+    const res = await agent.run(baseInput);
+    expect(res.outcome).toBe("reply");
+    expect(res.attempts).toBe(1);
+  });
+
+  it("Phase1+Phase2 共享 max_iterations：Phase1 用尽后不再给 Phase2 额外 turn", async () => {
+    const agent = createCsAgent({
+      llm: llmMock(),
+      groupConfig: () => ({
+        ...defaultGroupConfig,
+        agent: {
+          ...defaultGroupConfig.agent,
+          max_iterations: 2,
+          gate: { ...defaultGroupConfig.agent.gate, max_retries: 0 },
+        },
+      }),
+      templates: templateStore,
+      rag,
+      guard: passGuard,
+      // Phase1: search + submit_evidence (=2) → turnsLeft=0 → 不得再跑 Phase2
+      modelClient: createScriptedModelClient([
+        toolCall("search_templates", { keywords_text: "cancel subscription", limit: 20 }),
+        toolCall("submit_evidence", {
+          found: true,
+          evidence: [{ kind: "template", id: "cancel_subscription", quote: QUOTE }],
+        }),
+        toolCall("submit_reply", {
+          reply: "should not run",
+          evidence: [{ kind: "template", id: "cancel_subscription", quote: QUOTE }],
+          disposition: "auto_send",
+        }),
+      ]),
+    });
+    const res = await agent.run(baseInput);
+    expect(res.outcome).toBe("escalate");
+    expect(res.gateReason).toContain("shared_max_iterations_exhausted");
+  });
 });

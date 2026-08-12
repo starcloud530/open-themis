@@ -192,16 +192,8 @@ function submitEvidenceTool(deps: HarnessDeps): MetisTool {
       const bad = evidence.filter((e) => {
         const needle = (e.quote ?? "").trim();
         if (!needle) return true;
-        if (haystack.includes(needle)) return false;
-        // Also accept verbatim quotes from registered seen contents (same session retrieval)
-        if (e.kind === "template") {
-          const answers = deps.collector.seenTemplateFamilies.get(e.id) ?? [];
-          if (answers.some((a) => a.includes(needle))) return false;
-        } else {
-          const content = deps.collector.seenKbIds.get(e.id) ?? "";
-          if (content.includes(needle)) return false;
-        }
-        return true;
+        // Issue #51: only session search return text (haystack.includes), no seen* fallback
+        return !haystack.includes(needle);
       });
       if (bad.length > 0) {
         return rejected(

@@ -2,8 +2,8 @@ import type { Disposition, Evidence, GateState } from "@themis/contracts";
 
 /**
  * 回合内副作用收集器：
- * - searchHaystack：会话内 search 工具返回原文拼接，供 submit_evidence includes 校验
- * - seen*：仍供 Phase2 submit_reply 的 id/quote 校验（若沿用）
+ * - searchHaystack：会话内 search 工具返回原文拼接，供 submit_evidence includes 校验（唯一依据）
+ * - seen*：供 Phase2 submit_reply 的 id 是否检索过校验（不参与 Phase1 quote includes）
  */
 export interface Collector {
   readonly state: GateState;

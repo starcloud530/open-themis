@@ -37,6 +37,9 @@ function makeTemplateStore(list: QaTemplate[] = templates): TemplateStore {
     async upsert(t) {
       list.push(t);
     },
+    async searchByKeywords() {
+      return [];
+    },
   };
 }
 

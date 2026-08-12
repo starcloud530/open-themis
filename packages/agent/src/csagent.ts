@@ -192,7 +192,25 @@ export function createCsAgent(opts: CsAgentOptions): CsAgent {
           break;
         }
 
-        const turnsLeft = Math.max(1, maxTurnsTotal - phase1.turnsUsed);
+        const turnsLeft = maxTurnsTotal - phase1.turnsUsed;
+        if (turnsLeft <= 0) {
+          lastReason = "shared_max_iterations_exhausted";
+          runSpan?.end(
+            { gate_ok: false, gate_reason: lastReason, phase1_turns: phase1.turnsUsed },
+            { tokens: phase1.usage, error: lastReason },
+          );
+          if (attempt <= maxRetries) {
+            recordRetry(input.trace, attempt, lastReason);
+            retryHistory = buildRetryHistory(
+              retryHistory,
+              null,
+              "⚠️ Shared tool-iteration budget exhausted before reply. Be more concise: search then submit_evidence sooner.",
+            );
+            continue;
+          }
+          break;
+        }
+
         const phase2Tools = collectTools(agentCfg.tools, {
           groupId: input.groupId,
           templates: opts.templates,

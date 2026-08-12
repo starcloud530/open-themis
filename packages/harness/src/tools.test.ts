@@ -136,6 +136,28 @@ describe("harness tools", () => {
     expect(deps.collector.evidenceAccepted).toBe(true);
   });
 
+  it("submit_evidence 不接受 seen* 回退：仅 haystack.includes", async () => {
+    const deps = buildDeps();
+    deps.collector.seenTemplateFamilies.set("cancel_subscription", [
+      "Open Settings → Subscriptions (fixture).",
+    ]);
+    const res = (await findTool(deps, "submit_evidence").execute(
+      {
+        found: true,
+        evidence: [
+          {
+            kind: "template",
+            id: "cancel_subscription",
+            quote: "Open Settings → Subscriptions (fixture).",
+          },
+        ],
+      },
+      toolCtx,
+    )) as { status: string };
+    expect(res.status).toBe("REJECTED");
+    expect(deps.collector.evidenceAccepted).toBe(false);
+  });
+
   it("submit_evidence found=false 允许空 list", async () => {
     const deps = buildDeps();
     const res = (await findTool(deps, "submit_evidence").execute(
