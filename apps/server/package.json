@@ -14,7 +14,7 @@
     "@themis/evals": "workspace:*",
     "@themis/rag": "workspace:*",
     "@themis/runtime": "workspace:*",
-    "@hono/node-server": "^1.13.0",
+    "@hono/node-server": "^2.1.1",
     "hono": "^4.6.0"
   }
 }
