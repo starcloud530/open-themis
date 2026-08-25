@@ -56,8 +56,11 @@ export function PipelineTimeline({
               title={`${labelFor(span.kind)} ${formatDuration(span.ms)}`}
             />
           ))}
+          {running && spans.length === 0 && (
+            <div className="h-full w-1/5 animate-pulse bg-primary/40" />
+          )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {spans.map((span, i) => (
             <span key={`${span.kind}_${i}`} className="inline-flex items-center gap-1.5 text-xs">
               <span className={cn("h-2 w-2 rounded-full", KIND_COLORS[span.kind] ?? "bg-primary")} />
@@ -65,6 +68,12 @@ export function PipelineTimeline({
               <span className="tabular-nums text-muted-foreground">{formatDuration(span.ms)}</span>
             </span>
           ))}
+          {running && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+              {t("span.running")}
+            </span>
+          )}
         </div>
       </div>
     );

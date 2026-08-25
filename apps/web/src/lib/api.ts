@@ -249,6 +249,9 @@ export async function sendReply(req: ReplyRequestInput): Promise<ReplyResponse> 
  * 用 fetch + ReadableStream 手工解析 "event: X\ndata: {...}\n\n"，
  * span/reply/done 事件即时回调；末尾 result 仍为扁平 ReplyResponse（暂未改信封）。
  * 同样走 runReply，Trace 会落盘，Playground 结果里的 trace_id 可跳转详情。
+ *
+ * Playground 开关 `themis.playground.stream`（默认 "1"）：on → 本函数；off → sendReply。
+ * Mock 模式同样分流：mockApi.replyStream vs mockApi.reply。
  */
 export async function sendReplyStream(
   req: ReplyRequestInput,

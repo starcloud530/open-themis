@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   PenLine,
+  Plus,
   Trash2,
 } from "lucide-react";
 import { createKbDoc, deleteKbDoc, formatApiError } from "@/lib/api";
@@ -113,6 +114,7 @@ export function DocsTab({
   const runningRef = useRef(false);
 
   const [manualForm, setManualForm] = useState({ title: "", content: "", source_lang: "en" });
+  const [addOpen, setAddOpen] = useState(false);
 
   const [viewDoc, setViewDoc] = useState<KbDocView | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -193,6 +195,7 @@ export function DocsTab({
       },
     ]);
     setManualForm({ title: "", content: "", source_lang: "en" });
+    setAddOpen(false);
   };
 
   const handleDelete = async (docId: string) => {
@@ -210,6 +213,7 @@ export function DocsTab({
 
   const finished = queue.filter((i) => i.status === "done" || i.status === "error").length;
   const queueActive = queue.length > 0 && finished < queue.length;
+  const hasDocs = docs.length > 0;
 
   const docColumns: DataTableColumn<KbDocView>[] = [
     {
@@ -256,70 +260,75 @@ export function DocsTab({
     },
   ];
 
-  return (
+  const addForm = (
     <div className="space-y-5">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Dropzone
-          accept=".md,.txt"
-          extensions={["md", "txt"]}
-          onFiles={(files) => void handleFiles(files)}
-          hint={t("kb.docs.dropzoneHint")}
-          className="h-full min-h-[200px] py-8"
-        />
+      <Dropzone
+        accept=".md,.txt"
+        extensions={["md", "txt"]}
+        onFiles={(files) => {
+          void handleFiles(files);
+          setAddOpen(false);
+        }}
+        hint={t("kb.docs.dropzoneHint")}
+        className="min-h-[140px] py-6"
+      />
 
-        <Card className="flex flex-col">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <PenLine className="h-4 w-4 text-muted-foreground" />
-              {t("kb.docs.manualEntry")}
-            </CardTitle>
-            <CardDescription>{t("kb.docs.manualEntryDesc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col">
-            <form onSubmit={handleManualSubmit} className="flex flex-1 flex-col gap-3">
-              <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-                <div className="space-y-1.5">
-                  <Label>{t("kb.docs.title")}</Label>
-                  <Input
-                    required
-                    value={manualForm.title}
-                    onChange={(e) => setManualForm({ ...manualForm, title: e.target.value })}
-                    placeholder={t("kb.docs.placeholder.title")}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>{t("kb.docs.sourceLang")}</Label>
-                  <Select
-                    className="w-full"
-                    value={manualForm.source_lang}
-                    onChange={(e) => setManualForm({ ...manualForm, source_lang: e.target.value })}
-                  >
-                    <option value="en">EN</option>
-                    <option value="zh">{t("kb.docs.lang.zh")}</option>
-                  </Select>
-                </div>
-              </div>
-              <div className="flex min-h-0 flex-1 flex-col space-y-1.5">
-                <Label>{t("kb.docs.content")}</Label>
-                <Textarea
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <PenLine className="h-4 w-4 text-muted-foreground" />
+            {t("kb.docs.manualEntry")}
+          </CardTitle>
+          <CardDescription>{t("kb.docs.manualEntryDesc")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleManualSubmit} className="flex flex-col gap-3">
+            <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+              <div className="space-y-1.5">
+                <Label>{t("kb.docs.title")}</Label>
+                <Input
                   required
-                  rows={5}
-                  className="min-h-[100px] flex-1 resize-none"
-                  value={manualForm.content}
-                  onChange={(e) => setManualForm({ ...manualForm, content: e.target.value })}
-                  placeholder={t("kb.docs.placeholder.content")}
+                  value={manualForm.title}
+                  onChange={(e) => setManualForm({ ...manualForm, title: e.target.value })}
+                  placeholder={t("kb.docs.placeholder.title")}
                 />
               </div>
-              <div className="flex justify-end">
-                <Button type="submit" size="sm">
-                  {t("kb.docs.enqueue")}
-                </Button>
+              <div className="space-y-1.5">
+                <Label>{t("kb.docs.sourceLang")}</Label>
+                <Select
+                  className="w-full"
+                  value={manualForm.source_lang}
+                  onChange={(e) => setManualForm({ ...manualForm, source_lang: e.target.value })}
+                >
+                  <option value="en">EN</option>
+                  <option value="zh">{t("kb.docs.lang.zh")}</option>
+                </Select>
               </div>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t("kb.docs.content")}</Label>
+              <Textarea
+                required
+                rows={8}
+                className="resize-none"
+                value={manualForm.content}
+                onChange={(e) => setManualForm({ ...manualForm, content: e.target.value })}
+                placeholder={t("kb.docs.placeholder.content")}
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm">
+                {t("kb.docs.enqueue")}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
 
+  return (
+    <div className="space-y-5">
       {queue.length > 0 && (
         <Card className="animate-fade-in">
           <CardHeader className="pb-3">
@@ -381,54 +390,77 @@ export function DocsTab({
         </Card>
       )}
 
-      <div className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h3 className="text-sm font-medium">{t("kb.docs.listTitle")}</h3>
-          <span className="text-xs text-muted-foreground">
-            {t("kb.docs.listSubtitle", { count: String(docs.length) })}
-          </span>
-        </div>
-        <DataTable
-          columns={docColumns}
-          data={docs}
-          keyFn={(d) => d.doc_id}
-          pageSize={10}
-          maxHeight="min(50vh, 420px)"
-          rowActions={(doc) =>
-            confirmDeleteId === doc.doc_id ? (
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  disabled={deletingId === doc.doc_id}
-                  onClick={() => void handleDelete(doc.doc_id)}
-                >
-                  {t("common.confirm")}
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteId(null)}>
-                  {t("common.cancel")}
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setViewDoc(doc)}>
-                  <Eye className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteId(doc.doc_id)}>
-                  <Trash2 className="h-4 w-4 text-red-500" />
-                </Button>
-              </div>
-            )
-          }
-          emptyState={
-            <EmptyState
-              icon={<FileText className="h-5 w-5" />}
-              title={t("kb.docs.empty.title")}
-              description={t("kb.docs.empty.description")}
-            />
+      {!hasDocs ? (
+        <EmptyState
+          icon={<FileText className="h-5 w-5" />}
+          title={t("kb.docs.empty.title")}
+          description={t("kb.docs.empty.description")}
+          action={
+            <Button type="button" onClick={() => setAddOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t("kb.empty.docs.cta")}
+            </Button>
           }
         />
-      </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-baseline gap-3">
+              <h3 className="text-sm font-medium">{t("kb.docs.listTitle")}</h3>
+              <span className="text-xs text-muted-foreground">
+                {t("kb.docs.listSubtitle", { count: String(docs.length) })}
+              </span>
+            </div>
+            <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              {t("kb.addDoc")}
+            </Button>
+          </div>
+          <DataTable
+            columns={docColumns}
+            data={docs}
+            keyFn={(d) => d.doc_id}
+            pageSize={10}
+            maxHeight="min(50vh, 420px)"
+            rowActions={(doc) =>
+              confirmDeleteId === doc.doc_id ? (
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={deletingId === doc.doc_id}
+                    onClick={() => void handleDelete(doc.doc_id)}
+                  >
+                    {t("common.confirm")}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteId(null)}>
+                    {t("common.cancel")}
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => setViewDoc(doc)}>
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteId(doc.doc_id)}>
+                    <Trash2 className="h-4 w-4 text-red-500" />
+                  </Button>
+                </div>
+              )
+            }
+          />
+        </div>
+      )}
+
+      <Drawer
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title={t("kb.addDoc")}
+        description={t("kb.docs.manualEntryDesc")}
+        widthClassName="max-w-2xl"
+      >
+        {addForm}
+      </Drawer>
 
       <Drawer
         open={viewDoc !== null}

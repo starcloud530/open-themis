@@ -13,7 +13,6 @@ import {
   applyForm,
   configToForm,
   hasTool,
-  KNOWN_TOOL_PACKAGES,
   mapApiIssuesToFieldErrors,
   PIPELINE_STAGE_ORDER,
   setToolEnabled,
@@ -25,6 +24,8 @@ import {
   validatePolicyForm,
   validatePolicyPayload,
 } from "@/lib/group-config-validation";
+import { markOnboardingStep } from "@/lib/onboarding";
+import { notifyOnboardingChanged } from "@/components/shared/ops-checklist";
 import { useI18n } from "@/lib/i18n-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { GroupId } from "@/lib/types";
@@ -98,6 +99,7 @@ function EnableSwitch({
         checked ? "border-primary/40 bg-accent/60 text-foreground" : "border-border text-muted-foreground",
       )}
       title={label}
+      onClick={(e) => e.stopPropagation()}
     >
       <input
         type="checkbox"
@@ -112,75 +114,12 @@ function EnableSwitch({
   );
 }
 
-function StageCard({
-  index,
-  title,
-  summary,
-  enabled,
-  onEnabledChange,
-  enableLocked,
-  enableLabel,
-  open,
-  onToggleOpen,
-  hasError,
-  children,
-}: {
-  index: number;
-  title: string;
-  summary: string;
-  enabled: boolean;
-  onEnabledChange?: (v: boolean) => void;
-  enableLocked?: boolean;
-  enableLabel: string;
-  open: boolean;
-  onToggleOpen: () => void;
-  hasError?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card className={cn(hasError && "border-destructive/50")}>
-      <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <button
-          type="button"
-          onClick={onToggleOpen}
-          className="flex min-w-0 flex-1 items-start gap-3 text-left"
-          aria-expanded={open}
-        >
-          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground">
-            {index}
-          </span>
-          <span className="min-w-0 flex-1">
-            <CardTitle className="flex items-center gap-2">
-              {title}
-              <ChevronDown
-                className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
-              />
-            </CardTitle>
-            <CardDescription className="mt-1">{summary}</CardDescription>
-          </span>
-        </button>
-        <EnableSwitch
-          checked={enabled}
-          onChange={enableLocked ? undefined : onEnabledChange}
-          disabled={enableLocked}
-          label={enableLabel}
-        />
-      </CardHeader>
-      {open && (
-        <CardContent className={cn("space-y-4", !enabled && "opacity-50")}>
-          {children}
-        </CardContent>
-      )}
-    </Card>
-  );
+function countLines(text: string): number {
+  return text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean).length;
 }
-
-const TOOL_LABEL_KEY: Record<KnownToolPackage, MessageKey> = {
-  templates: "policy.tool.templates",
-  kb: "policy.tool.kb",
-  escalate: "policy.tool.escalate",
-  image2text: "policy.tool.image2text",
-};
 
 const STAGE_TITLE_KEY: Record<PipelineStageId, MessageKey> = {
   conversation: "policy.stage.conversation.title",
@@ -202,11 +141,31 @@ const STAGE_SUMMARY_KEY: Record<PipelineStageId, MessageKey> = {
   escalate: "policy.stage.escalate.summary",
 };
 
+const BUSINESS_TOOLS: KnownToolPackage[] = ["templates", "image2text"];
+
 function clearFieldError(prev: FieldErrors, field: string): FieldErrors {
   if (!prev[field]) return prev;
   const next = { ...prev };
   delete next[field];
   return next;
+}
+
+function stageEnabled(stage: PipelineStageId, form: PolicyFormState): boolean {
+  switch (stage) {
+    case "conversation":
+    case "agent":
+      return true;
+    case "intercept":
+      return form.intercept;
+    case "translate":
+      return form.translate;
+    case "rag":
+      return hasTool(form.tools, "kb");
+    case "guard":
+      return form.guard;
+    case "escalate":
+      return hasTool(form.tools, "escalate");
+  }
 }
 
 export function GroupPolicyTab({
@@ -220,15 +179,16 @@ export function GroupPolicyTab({
   const { t, locale } = useI18n();
   const [loaded, setLoaded] = useState<GroupConfig | null>(null);
   const [form, setForm] = useState<PolicyFormState | null>(null);
+  const [baseline, setBaseline] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
-  const [openStages, setOpenStages] = useState<Record<PipelineStageId, boolean>>(() =>
-    Object.fromEntries(PIPELINE_STAGE_ORDER.map((id) => [id, true])) as Record<PipelineStageId, boolean>,
-  );
+  const [openStage, setOpenStage] = useState<PipelineStageId | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   const errorStages = useMemo(() => stagesWithErrors(fieldErrors), [fieldErrors]);
+  const dirty = Boolean(form && baseline && JSON.stringify(form) !== baseline);
 
   const formatSavedTime = (date: Date) =>
     date.toLocaleString(locale === "zh" ? "zh-CN" : "en-US", {
@@ -242,11 +202,16 @@ export function GroupPolicyTab({
     setFieldErrors({});
     try {
       const cfg = await getGroupConfig(groupId);
+      const nextForm = configToForm(cfg);
       setLoaded(cfg);
-      setForm(configToForm(cfg));
+      setForm(nextForm);
+      setBaseline(JSON.stringify(nextForm));
+      setOpenStage(null);
+      setRulesOpen(false);
     } catch (err) {
       setLoaded(null);
       setForm(null);
+      setBaseline(null);
       onError(formatApiError(err));
     } finally {
       setLoading(false);
@@ -259,11 +224,8 @@ export function GroupPolicyTab({
 
   useEffect(() => {
     if (errorStages.size === 0) return;
-    setOpenStages((prev) => {
-      const next = { ...prev };
-      for (const stage of errorStages) next[stage] = true;
-      return next;
-    });
+    const first = PIPELINE_STAGE_ORDER.find((s) => errorStages.has(s));
+    if (first) setOpenStage(first);
   }, [errorStages]);
 
   const patchForm = (patch: Partial<PolicyFormState>, clearFields?: string[]) => {
@@ -275,6 +237,11 @@ export function GroupPolicyTab({
         return next;
       });
     }
+  };
+
+  const handleReload = () => {
+    if (dirty && !window.confirm(t("policy.dirtyConfirm"))) return;
+    void load();
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -303,10 +270,15 @@ export function GroupPolicyTab({
     setFieldErrors({});
     try {
       const saved = await updateGroupConfig(groupId, payload);
+      const nextForm = configToForm(saved);
       setLoaded(saved);
-      setForm(configToForm(saved));
+      setForm(nextForm);
+      setBaseline(JSON.stringify(nextForm));
       setLastSavedAt(new Date());
+      setOpenStage(null);
       toast(t("policy.savedToast"), "success");
+      markOnboardingStep("workflow");
+      notifyOnboardingChanged();
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 400) {
         const body = err.body;
@@ -341,137 +313,147 @@ export function GroupPolicyTab({
   const enableLabel = (on: boolean) => (on ? t("policy.enable.on") : t("policy.enable.off"));
   const alwaysOnLabel = t("policy.enable.alwaysOn");
 
-  const renderStage = (stage: PipelineStageId, index: number) => {
-    const open = openStages[stage];
-    const toggleOpen = () => setOpenStages((prev) => ({ ...prev, [stage]: !prev[stage] }));
-    const common = {
-      index,
-      title: t(STAGE_TITLE_KEY[stage]),
-      summary: t(STAGE_SUMMARY_KEY[stage]),
-      open,
-      onToggleOpen: toggleOpen,
-      hasError: errorStages.has(stage),
-      enableLabel: alwaysOnLabel,
-    };
+  const setStageEnabled = (stage: PipelineStageId, enabled: boolean) => {
+    switch (stage) {
+      case "intercept":
+        patchForm({ intercept: enabled });
+        break;
+      case "translate":
+        patchForm({ translate: enabled });
+        break;
+      case "rag":
+        patchForm({ tools: setToolEnabled(form.tools, "kb", enabled) }, ["tools"]);
+        break;
+      case "guard":
+        patchForm({ guard: enabled });
+        break;
+      case "escalate":
+        patchForm({ tools: setToolEnabled(form.tools, "escalate", enabled) }, ["tools"]);
+        break;
+      default:
+        break;
+    }
+  };
+
+  const ruleCount =
+    countLines(form.intercept_blacklist) +
+    countLines(form.intercept_whitelist) +
+    countLines(form.to_human_patterns);
+
+  const renderStageBody = (stage: PipelineStageId) => {
+    const enabled = stageEnabled(stage, form);
+    if (!enabled && stage !== "conversation" && stage !== "agent") {
+      return <p className="text-sm text-muted-foreground">{t("policy.stage.disabled")}</p>;
+    }
 
     switch (stage) {
       case "conversation":
         return (
-          <StageCard key={stage} {...common} enabled enableLocked>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="merge_window_seconds">{t("policy.field.merge_window")}</Label>
-                <Input
-                  id="merge_window_seconds"
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={form.merge_window_seconds}
-                  onChange={(e) => patchForm({ merge_window_seconds: e.target.value }, ["merge_window_seconds"])}
-                  className={cn(fieldErrors.merge_window_seconds && "border-destructive ring-destructive/30")}
-                  aria-invalid={fieldErrors.merge_window_seconds ? true : undefined}
-                />
-                <p className="text-xs text-muted-foreground">{t("policy.field.merge_window.hint")}</p>
-                <FieldError message={fieldErrors.merge_window_seconds} />
-              </div>
-              <ToggleRow
-                label={t("policy.field.human_takeover")}
-                description={t("policy.field.human_takeover.hint")}
-                checked={form.human_takeover_mutes_ai}
-                onChange={(v) => patchForm({ human_takeover_mutes_ai: v })}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ToggleRow
+              label={t("policy.field.human_takeover")}
+              description={t("policy.field.human_takeover.hint")}
+              checked={form.human_takeover_mutes_ai}
+              onChange={(v) => patchForm({ human_takeover_mutes_ai: v })}
+            />
+            <div className="space-y-1.5">
+              <Label htmlFor="merge_window_seconds">{t("policy.field.merge_window")}</Label>
+              <Input
+                id="merge_window_seconds"
+                type="number"
+                min={0}
+                step={1}
+                value={form.merge_window_seconds}
+                onChange={(e) => patchForm({ merge_window_seconds: e.target.value }, ["merge_window_seconds"])}
+                className={cn(fieldErrors.merge_window_seconds && "border-destructive ring-destructive/30")}
               />
+              <p className="text-xs text-muted-foreground">{t("policy.field.merge_window.hint")}</p>
+              <FieldError message={fieldErrors.merge_window_seconds} />
             </div>
-          </StageCard>
+          </div>
         );
 
       case "intercept":
         return (
-          <StageCard
-            key={stage}
-            {...common}
-            enabled={form.intercept}
-            onEnabledChange={(v) => patchForm({ intercept: v })}
-            enableLabel={enableLabel(form.intercept)}
-            enableLocked={false}
-          >
-            <p className="text-xs text-muted-foreground">{t("policy.intercept.rulesHint")}</p>
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="intercept_blacklist">{t("policy.field.blacklist")}</Label>
-                <Textarea
-                  id="intercept_blacklist"
-                  rows={4}
-                  value={form.intercept_blacklist}
-                  onChange={(e) => patchForm({ intercept_blacklist: e.target.value }, ["intercept_blacklist"])}
-                  className="font-mono text-xs"
-                  disabled={!form.intercept}
-                />
-                <FieldError message={fieldErrors.intercept_blacklist} />
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {t("policy.rulesCount", { count: String(ruleCount) })}
+            </p>
+            <button
+              type="button"
+              onClick={() => setRulesOpen((v) => !v)}
+              className="flex items-center gap-1 text-sm text-primary hover:underline"
+            >
+              <ChevronDown className={cn("h-4 w-4 transition-transform", rulesOpen && "rotate-180")} />
+              {t("disclosure.editRules")}
+            </button>
+            {rulesOpen && (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">{t("policy.intercept.rulesHint")}</p>
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="intercept_blacklist">{t("policy.field.blacklist")}</Label>
+                    <Textarea
+                      id="intercept_blacklist"
+                      rows={4}
+                      value={form.intercept_blacklist}
+                      onChange={(e) => patchForm({ intercept_blacklist: e.target.value }, ["intercept_blacklist"])}
+                      className="font-mono text-xs"
+                    />
+                    <FieldError message={fieldErrors.intercept_blacklist} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="intercept_whitelist">{t("policy.field.whitelist")}</Label>
+                    <Textarea
+                      id="intercept_whitelist"
+                      rows={4}
+                      value={form.intercept_whitelist}
+                      onChange={(e) => patchForm({ intercept_whitelist: e.target.value }, ["intercept_whitelist"])}
+                      className="font-mono text-xs"
+                    />
+                    <FieldError message={fieldErrors.intercept_whitelist} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="to_human_patterns">{t("policy.field.to_human")}</Label>
+                    <Textarea
+                      id="to_human_patterns"
+                      rows={4}
+                      value={form.to_human_patterns}
+                      onChange={(e) => patchForm({ to_human_patterns: e.target.value }, ["to_human_patterns"])}
+                      className="font-mono text-xs"
+                    />
+                    <FieldError message={fieldErrors.to_human_patterns} />
+                  </div>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="intercept_whitelist">{t("policy.field.whitelist")}</Label>
-                <Textarea
-                  id="intercept_whitelist"
-                  rows={4}
-                  value={form.intercept_whitelist}
-                  onChange={(e) => patchForm({ intercept_whitelist: e.target.value }, ["intercept_whitelist"])}
-                  className="font-mono text-xs"
-                  disabled={!form.intercept}
-                />
-                <FieldError message={fieldErrors.intercept_whitelist} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="to_human_patterns">{t("policy.field.to_human")}</Label>
-                <Textarea
-                  id="to_human_patterns"
-                  rows={4}
-                  value={form.to_human_patterns}
-                  onChange={(e) => patchForm({ to_human_patterns: e.target.value }, ["to_human_patterns"])}
-                  className="font-mono text-xs"
-                  disabled={!form.intercept}
-                />
-                <FieldError message={fieldErrors.to_human_patterns} />
-              </div>
-            </div>
-          </StageCard>
+            )}
+          </div>
         );
 
       case "translate":
-        return (
-          <StageCard
-            key={stage}
-            {...common}
-            enabled={form.translate}
-            onEnabledChange={(v) => patchForm({ translate: v })}
-            enableLabel={enableLabel(form.translate)}
-            enableLocked={false}
-          >
-            <p className="text-sm text-muted-foreground">{t("policy.stage.translate.body")}</p>
-          </StageCard>
-        );
+        return <p className="text-sm text-muted-foreground">{t("policy.stage.translate.body")}</p>;
 
       case "agent":
         return (
-          <StageCard key={stage} {...common} enabled enableLocked>
+          <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="system_prompt_suffix">{t("policy.field.system_prompt")}</Label>
               <Textarea
                 id="system_prompt_suffix"
-                rows={6}
+                rows={5}
                 value={form.system_prompt_suffix}
                 onChange={(e) => patchForm({ system_prompt_suffix: e.target.value })}
-                className="font-mono text-xs"
               />
               <p className="text-xs text-muted-foreground">{t("policy.field.system_prompt.hint")}</p>
             </div>
             <div className="space-y-2">
               <Label>{t("policy.field.tools")}</Label>
               <p className="text-xs text-muted-foreground">{t("policy.field.tools.hint")}</p>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {KNOWN_TOOL_PACKAGES.map((pkg) => (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {BUSINESS_TOOLS.map((pkg) => (
                   <ToggleRow
                     key={pkg}
-                    label={t(TOOL_LABEL_KEY[pkg])}
+                    label={t(`policy.tool.${pkg}` as MessageKey)}
                     description={t(`policy.tool.${pkg}.hint` as MessageKey)}
                     checked={hasTool(form.tools, pkg)}
                     onChange={(v) => patchForm({ tools: setToolEnabled(form.tools, pkg, v) }, ["tools"])}
@@ -491,9 +473,7 @@ export function GroupPolicyTab({
                   value={form.max_iterations}
                   onChange={(e) => patchForm({ max_iterations: e.target.value }, ["max_iterations"])}
                   className={cn(fieldErrors.max_iterations && "border-destructive ring-destructive/30")}
-                  aria-invalid={fieldErrors.max_iterations ? true : undefined}
                 />
-                <p className="text-xs text-muted-foreground">{t("policy.field.max_iterations.hint")}</p>
                 <FieldError message={fieldErrors.max_iterations} />
               </div>
               <div className="space-y-1.5">
@@ -506,9 +486,7 @@ export function GroupPolicyTab({
                   value={form.max_retries}
                   onChange={(e) => patchForm({ max_retries: e.target.value }, ["max_retries"])}
                   className={cn(fieldErrors.max_retries && "border-destructive ring-destructive/30")}
-                  aria-invalid={fieldErrors.max_retries ? true : undefined}
                 />
-                <p className="text-xs text-muted-foreground">{t("policy.field.max_retries.hint")}</p>
                 <FieldError message={fieldErrors.max_retries} />
               </div>
             </div>
@@ -518,75 +496,52 @@ export function GroupPolicyTab({
               checked={form.require_evidence}
               onChange={(v) => patchForm({ require_evidence: v })}
             />
-          </StageCard>
+          </div>
         );
 
-      case "rag": {
-        const ragOn = hasTool(form.tools, "kb");
+      case "rag":
         return (
-          <StageCard
-            key={stage}
-            {...common}
-            enabled={ragOn}
-            onEnabledChange={(v) => patchForm({ tools: setToolEnabled(form.tools, "kb", v) }, ["tools"])}
-            enableLabel={enableLabel(ragOn)}
-            enableLocked={false}
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="rag_top_k">{t("policy.field.rag_top_k")}</Label>
-                <Input
-                  id="rag_top_k"
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={form.rag_top_k}
-                  onChange={(e) => patchForm({ rag_top_k: e.target.value }, ["rag_top_k"])}
-                  className={cn(fieldErrors.rag_top_k && "border-destructive ring-destructive/30")}
-                  aria-invalid={fieldErrors.rag_top_k ? true : undefined}
-                  disabled={!ragOn}
-                />
-                <p className="text-xs text-muted-foreground">{t("policy.field.rag_top_k.hint")}</p>
-                <FieldError message={fieldErrors.rag_top_k} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rag_score_threshold">{t("policy.field.rag_score")}</Label>
-                <Input
-                  id="rag_score_threshold"
-                  type="number"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={form.rag_score_threshold}
-                  onChange={(e) => patchForm({ rag_score_threshold: e.target.value }, ["rag_score_threshold"])}
-                  className={cn(fieldErrors.rag_score_threshold && "border-destructive ring-destructive/30")}
-                  aria-invalid={fieldErrors.rag_score_threshold ? true : undefined}
-                  disabled={!ragOn}
-                />
-                <p className="text-xs text-muted-foreground">{t("policy.field.rag_score.hint")}</p>
-                <FieldError message={fieldErrors.rag_score_threshold} />
-              </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="rag_top_k">{t("policy.field.rag_top_k")}</Label>
+              <Input
+                id="rag_top_k"
+                type="number"
+                min={1}
+                step={1}
+                value={form.rag_top_k}
+                onChange={(e) => patchForm({ rag_top_k: e.target.value }, ["rag_top_k"])}
+                className={cn(fieldErrors.rag_top_k && "border-destructive ring-destructive/30")}
+              />
+              <p className="text-xs text-muted-foreground">{t("policy.field.rag_top_k.hint")}</p>
+              <FieldError message={fieldErrors.rag_top_k} />
             </div>
-          </StageCard>
+            <div className="space-y-1.5">
+              <Label htmlFor="rag_score_threshold">{t("policy.field.rag_score")}</Label>
+              <Input
+                id="rag_score_threshold"
+                type="number"
+                min={0}
+                max={1}
+                step={0.01}
+                value={form.rag_score_threshold}
+                onChange={(e) => patchForm({ rag_score_threshold: e.target.value }, ["rag_score_threshold"])}
+                className={cn(fieldErrors.rag_score_threshold && "border-destructive ring-destructive/30")}
+              />
+              <p className="text-xs text-muted-foreground">{t("policy.field.rag_score.hint")}</p>
+              <FieldError message={fieldErrors.rag_score_threshold} />
+            </div>
+          </div>
         );
-      }
 
       case "guard":
         return (
-          <StageCard
-            key={stage}
-            {...common}
-            enabled={form.guard}
-            onEnabledChange={(v) => patchForm({ guard: v })}
-            enableLabel={enableLabel(form.guard)}
-            enableLocked={false}
-          >
+          <div className="space-y-4">
             <ToggleRow
               label={t("policy.field.forbid_commitments")}
               description={t("policy.field.forbid_commitments.hint")}
               checked={form.forbid_commitments}
               onChange={(v) => patchForm({ forbid_commitments: v })}
-              disabled={!form.guard}
             />
             <div className="space-y-1.5">
               <Label htmlFor="guard_blacklist">{t("policy.field.guard_blacklist")}</Label>
@@ -596,28 +551,14 @@ export function GroupPolicyTab({
                 value={form.guard_blacklist}
                 onChange={(e) => patchForm({ guard_blacklist: e.target.value }, ["guard_blacklist"])}
                 className="font-mono text-xs"
-                disabled={!form.guard}
               />
               <FieldError message={fieldErrors.guard_blacklist} />
             </div>
-          </StageCard>
+          </div>
         );
 
-      case "escalate": {
-        const escalateOn = hasTool(form.tools, "escalate");
-        return (
-          <StageCard
-            key={stage}
-            {...common}
-            enabled={escalateOn}
-            onEnabledChange={(v) => patchForm({ tools: setToolEnabled(form.tools, "escalate", v) }, ["tools"])}
-            enableLabel={enableLabel(escalateOn)}
-            enableLocked={false}
-          >
-            <p className="text-sm text-muted-foreground">{t("policy.stage.escalate.body")}</p>
-          </StageCard>
-        );
-      }
+      case "escalate":
+        return <p className="text-sm text-muted-foreground">{t("policy.stage.escalate.body")}</p>;
 
       default:
         return null;
@@ -626,25 +567,71 @@ export function GroupPolicyTab({
 
   return (
     <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("policy.pipeline.title")}</CardTitle>
-          <CardDescription>{t("policy.pipeline.description")}</CardDescription>
-        </CardHeader>
-      </Card>
+      <p className="text-sm text-muted-foreground">{t("policy.pipeline.description")}</p>
 
-      {PIPELINE_STAGE_ORDER.map((stage, i) => renderStage(stage, i + 1))}
+      <div className="space-y-2">
+        {PIPELINE_STAGE_ORDER.map((stage, i) => {
+          const enabled = stageEnabled(stage, form);
+          const locked = stage === "conversation" || stage === "agent";
+          const open = openStage === stage;
+          const hasError = errorStages.has(stage);
+          return (
+            <Card key={stage} className={cn(hasError && "border-destructive/50")}>
+              <CardHeader className="gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenStage((prev) => (prev === stage ? null : stage));
+                    if (stage !== "intercept") setRulesOpen(false);
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  aria-expanded={open}
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <CardTitle className="flex items-center gap-2 text-sm">
+                      {t(STAGE_TITLE_KEY[stage])}
+                      <ChevronDown
+                        className={cn(
+                          "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                          open && "rotate-180",
+                        )}
+                      />
+                    </CardTitle>
+                    {!open && (
+                      <CardDescription className="mt-0.5 line-clamp-1">
+                        {t(STAGE_SUMMARY_KEY[stage])}
+                      </CardDescription>
+                    )}
+                  </span>
+                </button>
+                <EnableSwitch
+                  checked={enabled}
+                  onChange={locked ? undefined : (v) => setStageEnabled(stage, v)}
+                  disabled={locked}
+                  label={locked ? alwaysOnLabel : enableLabel(enabled)}
+                />
+              </CardHeader>
+              {open && <CardContent className="pt-0">{renderStageBody(stage)}</CardContent>}
+            </Card>
+          );
+        })}
+      </div>
 
-      <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-end">
-        {lastSavedAt && (
-          <p className="text-xs text-muted-foreground sm:mr-auto">
-            {t("policy.updatedAt", { time: formatSavedTime(lastSavedAt) })}
-          </p>
-        )}
-        <Button type="button" variant="outline" onClick={() => void load()} disabled={saving}>
+      <div className="sticky bottom-0 z-10 flex flex-col items-end gap-2 border-t border-border bg-background/95 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-end">
+        <p className="text-xs text-muted-foreground sm:mr-auto">
+          {dirty
+            ? t("policy.unsaved")
+            : lastSavedAt
+              ? t("policy.updatedAt", { time: formatSavedTime(lastSavedAt) })
+              : null}
+        </p>
+        <Button type="button" variant="outline" onClick={handleReload} disabled={saving}>
           {t("policy.reload")}
         </Button>
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" disabled={saving || !dirty}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {t("policy.save")}
         </Button>

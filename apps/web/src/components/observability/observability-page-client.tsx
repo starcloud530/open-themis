@@ -171,6 +171,14 @@ export function ObservabilityPageClient() {
                 icon={<Activity className="h-5 w-5" />}
                 title={t("observability.empty.title")}
                 description={t("observability.empty.description")}
+                action={
+                  <Link
+                    href="/playground"
+                    className="inline-flex h-8 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+                  >
+                    {t("nav.tryChat")}
+                  </Link>
+                }
               />
             }
           />

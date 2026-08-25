@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { GroupProvider } from "@/lib/group-context";
 import { I18nProvider } from "@/lib/i18n-provider";
+import { ConsoleModeProvider } from "@/lib/console-mode";
 import { ThemeProvider } from "@/lib/theme";
 import { AppShell } from "@/components/layout/app-shell";
 import { ToastProvider } from "@/components/ui/toast";
@@ -24,11 +25,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ThemeProvider>
           <I18nProvider>
-            <GroupProvider>
-              <ToastProvider>
-                <AppShell>{children}</AppShell>
-              </ToastProvider>
-            </GroupProvider>
+            <ConsoleModeProvider>
+              <GroupProvider>
+                <ToastProvider>
+                  <AppShell>{children}</AppShell>
+                </ToastProvider>
+              </GroupProvider>
+            </ConsoleModeProvider>
           </I18nProvider>
         </ThemeProvider>
       </body>

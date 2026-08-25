@@ -99,7 +99,7 @@ export function TraceDetailClient({ traceId }: { traceId: string }) {
           </p>
         </div>
         {queryPreview && (
-          <Link href={`/kb#dataset`}>
+          <Link href={`/evals#dataset`}>
             <Button
               variant="outline"
               size="sm"

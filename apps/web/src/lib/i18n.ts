@@ -7,15 +7,47 @@ export type MessageKey =
   | "shell.subtitle"
   | "shell.businessLine"
   | "shell.toggleTheme"
-  | "nav.group.knowledge"
+  | "nav.group.assets"
   | "nav.group.development"
   | "nav.group.operations"
+  | "nav.workflow"
   | "nav.kb"
   | "nav.playground"
+  | "workflow.title"
+  | "workflow.description"
   | "nav.evals"
   | "nav.observability"
   | "nav.sessions"
   | "nav.settings"
+  | "nav.group.pro"
+  | "nav.tryChat"
+  | "console.mode.ops"
+  | "console.mode.pro"
+  | "console.mode.label"
+  | "disclosure.advanced"
+  | "disclosure.editRules"
+  | "policy.stage.disabled"
+  | "policy.rulesCount"
+  | "policy.dirtyConfirm"
+  | "policy.unsaved"
+  | "onboarding.title"
+  | "onboarding.description"
+  | "onboarding.dismiss"
+  | "onboarding.step.knowledge"
+  | "onboarding.step.knowledge.desc"
+  | "onboarding.step.workflow"
+  | "onboarding.step.workflow.desc"
+  | "onboarding.step.tryChat"
+  | "onboarding.step.tryChat.desc"
+  | "kb.addDoc"
+  | "kb.addTemplate"
+  | "kb.empty.docs.cta"
+  | "kb.empty.qa.cta"
+  | "kb.playground.debug"
+  | "kb.playground.handoff"
+  | "kb.playground.autoReply"
+  | "evals.tab.runs"
+  | "evals.tab.dataset"
   | "settings.title"
   | "settings.description"
   | "settings.tab.connection"
@@ -185,6 +217,9 @@ export type MessageKey =
   | "kb.playground.empty.description"
   | "kb.playground.nonStreaming"
   | "kb.playground.pipeline"
+  | "kb.playground.streamEvents"
+  | "kb.playground.streamEvents.hint"
+  | "kb.playground.streamFailed"
   | "kb.playground.traceTitle"
   | "kb.playground.noAutoReply"
   | "kb.playground.observabilityLink"
@@ -329,21 +364,52 @@ export function spanKindLabel(
 
 export const messages: Record<Locale, Messages> = {
   en: {
-    "shell.subtitle": "Playground & ops preview",
+    "shell.subtitle": "Business console",
     "shell.businessLine": "Business line",
     "shell.toggleTheme": "Toggle theme",
-    "nav.group.knowledge": "Knowledge",
+    "nav.group.assets": "Assets",
     "nav.group.development": "Development",
     "nav.group.operations": "Operations",
+    "nav.group.pro": "Professional",
+    "nav.workflow": "Workflow",
     "nav.kb": "Knowledge base",
+    "nav.tryChat": "Try chat",
+    "console.mode.ops": "Ops",
+    "console.mode.pro": "Pro",
+    "console.mode.label": "Console mode",
+    "disclosure.advanced": "Advanced settings",
+    "disclosure.editRules": "Edit rules",
+    "policy.stage.disabled": "This stage is off. Turn it on to edit parameters.",
+    "policy.rulesCount": "{count} rules",
+    "policy.dirtyConfirm": "Discard unsaved changes?",
+    "policy.unsaved": "Unsaved changes",
+    "onboarding.title": "Get started",
+    "onboarding.description": "Three steps to go live for this business line",
+    "onboarding.dismiss": "Dismiss checklist",
+    "onboarding.step.knowledge": "Maintain knowledge",
+    "onboarding.step.knowledge.desc": "Upload docs or templates",
+    "onboarding.step.workflow": "Tune workflow",
+    "onboarding.step.workflow.desc": "Review stage switches",
+    "onboarding.step.tryChat": "Try a reply",
+    "onboarding.step.tryChat.desc": "Send a test message",
+    "kb.addDoc": "Add document",
+    "kb.addTemplate": "New template",
+    "kb.empty.docs.cta": "Upload your first document",
+    "kb.empty.qa.cta": "Create your first template",
+    "kb.playground.debug": "Debug details",
+    "kb.playground.handoff": "Hand off to human",
+    "kb.playground.autoReply": "Auto reply",
+    "evals.tab.runs": "Runs",
+    "evals.tab.dataset": "Test set",
+    "workflow.title": "Workflow",
+    "workflow.description": "Turn stages on or off for {groupLabel}",
     "nav.playground": "Playground",
     "nav.evals": "Evaluations",
     "nav.observability": "Observability",
     "nav.sessions": "Sessions",
     "nav.settings": "Settings",
     "settings.title": "Settings",
-    "settings.description":
-      "{groupLabel} ({groupId}) — connection and group policy for this business line",
+    "settings.description": "{groupLabel} ({groupId}) — API connection for this console",
     "settings.tab.connection": "Connection",
     "settings.tab.policy": "Group policy",
     "settings.connection.title": "API connection",
@@ -361,7 +427,7 @@ export const messages: Record<Locale, Messages> = {
     "settings.switchApi.hint": "Set in .env.local:",
     "policy.pipeline.title": "Pipeline stages",
     "policy.pipeline.description":
-      "Configure each stage in fixed order. Intercept / Translate / Guard toggles map to components.* (outer pipeline skip). RAG and Escalate map to agent.tools packs (kb / escalate), not components. Secrets and global LLM settings stay in config.local.yaml — not here.",
+      "Click a stage to configure it. Most teams only adjust intercept rules and business instructions.",
     "policy.enable.on": "Enabled",
     "policy.enable.off": "Disabled",
     "policy.enable.alwaysOn": "Always on",
@@ -402,7 +468,7 @@ export const messages: Record<Locale, Messages> = {
     "policy.field.system_prompt.hint": "Appended after the global system prompt for this business line only",
     "policy.field.tools": "Agent tool packs",
     "policy.field.tools.hint":
-      "These are agent.tools packs (not components.*). submit_reply is always mounted. Toggling RAG / Escalate syncs the kb / escalate packs here.",
+      "Optional tools for this agent. Knowledge recall and human hand-off are controlled by their stages above.",
     "policy.field.max_iterations": "Max tool iterations",
     "policy.field.max_iterations.hint": "How many tool-calling rounds the agent may run per reply",
     "policy.field.max_retries": "Hard-gate retries",
@@ -479,8 +545,7 @@ export const messages: Record<Locale, Messages> = {
     "span.fallback": "Fallback",
     "span.running": "Pipeline running…",
     "kb.title": "Knowledge base",
-    "kb.description":
-      "{groupLabel} ({groupId}) — documents, templates, testing, and eval sets for this business line",
+    "kb.description": "Documents and reply templates for {groupLabel}",
     "kb.tab.docs": "Documents",
     "kb.tab.qa": "Templates",
     "kb.tab.playground": "Playground",
@@ -529,6 +594,9 @@ export const messages: Record<Locale, Messages> = {
       "Send a message to watch intercept → translate → route → recall → gate → generate → guard in real time",
     "kb.playground.nonStreaming": "Non-streaming",
     "kb.playground.pipeline": "Pipeline",
+    "kb.playground.streamEvents": "Streaming events",
+    "kb.playground.streamEvents.hint": "Show live pipeline spans via SSE while the reply runs",
+    "kb.playground.streamFailed": "Streaming failed — fell back to sync reply",
     "kb.playground.traceTitle": "View trace details (with spans)",
     "kb.playground.noAutoReply": "(Transferred to human — no auto reply)",
     "kb.playground.observabilityLink": "Observability",
@@ -579,8 +647,7 @@ export const messages: Record<Locale, Messages> = {
     "kb.qa.form.create": "Create family",
     "kb.qa.placeholder.questions": "Hello\n你好",
     "playgroundPage.title": "Playground",
-    "playgroundPage.description":
-      "{groupLabel} ({groupId}) — test the reply pipeline online; results can be added to the test set",
+    "playgroundPage.description": "Try a customer question for {groupLabel}",
     "sessions.title": "Sessions",
     "sessions.description": "Conversation list for {groupId}",
     "sessions.col.id": "Conversation ID",
@@ -607,7 +674,7 @@ export const messages: Record<Locale, Messages> = {
     "observability.col.tokens": "Tokens",
     "observability.col.traceId": "Trace ID",
     "observability.empty.title": "No traces yet",
-    "observability.empty.description": "Send a test message in Playground to generate traces",
+    "observability.empty.description": "Send a test message in Try chat to generate traces",
     "evals.title": "Evaluations",
     "evals.description":
       "{groupId} · {groupLabel} — suite data is isolated per business line",
@@ -653,21 +720,52 @@ export const messages: Record<Locale, Messages> = {
     "ui.close": "Close",
   },
   zh: {
-    "shell.subtitle": "Playground / Ops 预览",
+    "shell.subtitle": "业务线控制台",
     "shell.businessLine": "业务线",
     "shell.toggleTheme": "切换主题",
-    "nav.group.knowledge": "知识",
+    "nav.group.assets": "资产",
     "nav.group.development": "开发",
     "nav.group.operations": "运营",
+    "nav.group.pro": "专业",
+    "nav.workflow": "工作流编排",
     "nav.kb": "知识库",
+    "nav.tryChat": "试对话",
+    "console.mode.ops": "运营",
+    "console.mode.pro": "专业",
+    "console.mode.label": "控制台模式",
+    "disclosure.advanced": "高级参数",
+    "disclosure.editRules": "编辑规则",
+    "policy.stage.disabled": "该环节已关闭。开启后再编辑参数。",
+    "policy.rulesCount": "{count} 条规则",
+    "policy.dirtyConfirm": "放弃未保存的更改？",
+    "policy.unsaved": "有未保存更改",
+    "onboarding.title": "开始使用",
+    "onboarding.description": "三步完成该业务线的上线准备",
+    "onboarding.dismiss": "关闭引导",
+    "onboarding.step.knowledge": "维护知识",
+    "onboarding.step.knowledge.desc": "上传文档或话术",
+    "onboarding.step.workflow": "配置工作流",
+    "onboarding.step.workflow.desc": "检查关键环节开关",
+    "onboarding.step.tryChat": "试对话",
+    "onboarding.step.tryChat.desc": "发一条测试消息",
+    "kb.addDoc": "添加文档",
+    "kb.addTemplate": "新建话术",
+    "kb.empty.docs.cta": "上传第一份文档",
+    "kb.empty.qa.cta": "创建第一条话术",
+    "kb.playground.debug": "调试详情",
+    "kb.playground.handoff": "转人工",
+    "kb.playground.autoReply": "自动回复",
+    "evals.tab.runs": "评测运行",
+    "evals.tab.dataset": "测试集",
+    "workflow.title": "工作流编排",
+    "workflow.description": "为 {groupLabel} 启停各环节",
     "nav.playground": "Playground",
     "nav.evals": "评测看板",
     "nav.observability": "可观测性",
     "nav.sessions": "会话",
     "nav.settings": "设置",
     "settings.title": "设置",
-    "settings.description":
-      "{groupLabel}（{groupId}）— Playground / Ops 控制台预览：连接与组策略",
+    "settings.description": "{groupLabel}（{groupId}）— 控制台 API 连接",
     "settings.tab.connection": "连接",
     "settings.tab.policy": "组策略",
     "settings.connection.title": "API 连接",
@@ -685,7 +783,7 @@ export const messages: Record<Locale, Messages> = {
     "settings.switchApi.hint": "在 .env.local 中设置：",
     "policy.pipeline.title": "管线环节",
     "policy.pipeline.description":
-      "按固定顺序配置各环节。Intercept / Translate / Guard 对应 components.*（外层流水线跳过）。RAG 与转人工对应 agent.tools 工具包（kb / escalate），不是 components。密钥与全局 LLM 仍在 config.local.yaml，不在本页。",
+      "点击环节进行配置。多数业务只需调整拦截规则与业务说明。",
     "policy.enable.on": "已启用",
     "policy.enable.off": "已禁用",
     "policy.enable.alwaysOn": "始终启用",
@@ -719,7 +817,7 @@ export const messages: Record<Locale, Messages> = {
     "policy.field.system_prompt.hint": "追加在全局系统提示之后，仅对本业务线生效",
     "policy.field.tools": "Agent 工具包",
     "policy.field.tools.hint":
-      "对应 agent.tools 工具包（不是 components.*）。submit_reply 始终挂载。开关 RAG / 转人工会同步这里的 kb / escalate。",
+      "可选工具。知识召回与转人工由其上方的环节开关控制。",
     "policy.field.max_iterations": "最大工具迭代次数",
     "policy.field.max_iterations.hint": "单次回复允许的工具调用轮数",
     "policy.field.max_retries": "硬门控重试次数",
@@ -794,8 +892,8 @@ export const messages: Record<Locale, Messages> = {
     "span.guard": "审核",
     "span.fallback": "兜底",
     "span.running": "管线执行中…",
-    "kb.title": "知识库工作台",
-    "kb.description": "{groupLabel}（{groupId}）的文档、话术、在线测试与评测集，数据按业务线隔离",
+    "kb.title": "知识库",
+    "kb.description": "{groupLabel} 的文档与回复话术",
     "kb.tab.docs": "文档",
     "kb.tab.qa": "话术库",
     "kb.tab.playground": "测试 Playground",
@@ -844,6 +942,9 @@ export const messages: Record<Locale, Messages> = {
       "发送一条消息，实时观察 拦截 → 翻译 → 路由 → 召回 → 门控 → 生成 → 审核 管线",
     "kb.playground.nonStreaming": "非流式",
     "kb.playground.pipeline": "管线",
+    "kb.playground.streamEvents": "流式事件",
+    "kb.playground.streamEvents.hint": "通过 SSE 在回复过程中实时展示管线 span",
+    "kb.playground.streamFailed": "流式失败，已降级为同步回复",
     "kb.playground.traceTitle": "查看本次 Trace 详情（含 span）",
     "kb.playground.noAutoReply": "（转人工，无自动回复）",
     "kb.playground.observabilityLink": "可观测性列表",
@@ -892,7 +993,7 @@ export const messages: Record<Locale, Messages> = {
     "kb.qa.form.create": "创建话术族",
     "kb.qa.placeholder.questions": "Hello\n你好",
     "playgroundPage.title": "测试 Playground",
-    "playgroundPage.description": "{groupLabel}（{groupId}）在线测试回复管线，结果可加入测试集",
+    "playgroundPage.description": "用 {groupLabel} 试一条客户问题",
     "sessions.title": "会话查看",
     "sessions.description": "{groupId} 业务线会话列表",
     "sessions.col.id": "会话 ID",
@@ -919,7 +1020,7 @@ export const messages: Record<Locale, Messages> = {
     "observability.col.tokens": "Tokens",
     "observability.col.traceId": "Trace ID",
     "observability.empty.title": "暂无 Trace",
-    "observability.empty.description": "在 Playground 发送测试消息后将产生可追踪记录",
+    "observability.empty.description": "在「试对话」发送测试消息后将产生可追踪记录",
     "evals.title": "评测看板",
     "evals.description": "{groupId} · {groupLabel} — 套件数据按业务线隔离展示，禁止跨线合并",
     "evals.runSuite": "运行套件",

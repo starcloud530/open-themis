@@ -10,37 +10,43 @@ import {
   Moon,
   Sun,
   Activity,
-  FlaskConical,
+  MessageCircle,
+  Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useThemeToggle } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n-provider";
 import type { MessageKey } from "@/lib/i18n";
+import { useConsoleMode } from "@/lib/console-mode";
 import { Badge } from "@/components/ui/badge";
 import { GroupSwitcher } from "@/components/shared/group-switcher";
 import { USE_MOCK } from "@/lib/api";
 
 type NavItem = { href: string; labelKey: MessageKey; icon: typeof BookOpen };
 
-type NavGroup = { labelKey: MessageKey; items: NavItem[] };
+type NavGroup = { labelKey: MessageKey; items: NavItem[]; proOnly?: boolean };
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    labelKey: "nav.group.knowledge",
-    items: [{ href: "/kb", labelKey: "nav.kb", icon: BookOpen }],
-  },
-  {
-    labelKey: "nav.group.development",
+    labelKey: "nav.group.assets",
     items: [
-      { href: "/playground", labelKey: "nav.playground", icon: FlaskConical },
-      { href: "/evals", labelKey: "nav.evals", icon: BarChart3 },
+      { href: "/workflow", labelKey: "nav.workflow", icon: Workflow },
+      { href: "/kb", labelKey: "nav.kb", icon: BookOpen },
     ],
   },
   {
     labelKey: "nav.group.operations",
     items: [
-      { href: "/observability", labelKey: "nav.observability", icon: Activity },
+      { href: "/playground", labelKey: "nav.tryChat", icon: MessageCircle },
       { href: "/sessions", labelKey: "nav.sessions", icon: MessageSquare },
+    ],
+  },
+  {
+    labelKey: "nav.group.pro",
+    proOnly: true,
+    items: [
+      { href: "/evals", labelKey: "nav.evals", icon: BarChart3 },
+      { href: "/observability", labelKey: "nav.observability", icon: Activity },
       { href: "/settings", labelKey: "nav.settings", icon: Settings },
     ],
   },
@@ -76,9 +82,46 @@ function LanguageSwitcher() {
   );
 }
 
+function ModeSwitcher() {
+  const { mode, setMode } = useConsoleMode();
+  const { t } = useI18n();
+
+  return (
+    <div
+      className="flex items-center rounded-lg border border-border p-0.5 text-xs"
+      role="group"
+      aria-label={t("console.mode.label")}
+    >
+      <button
+        type="button"
+        onClick={() => setMode("ops")}
+        className={cn(
+          "rounded-md px-2 py-1 transition-colors",
+          mode === "ops" ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        {t("console.mode.ops")}
+      </button>
+      <button
+        type="button"
+        onClick={() => setMode("pro")}
+        className={cn(
+          "rounded-md px-2 py-1 transition-colors",
+          mode === "pro" ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        {t("console.mode.pro")}
+      </button>
+    </div>
+  );
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   const { t } = useI18n();
+  const { isPro } = useConsoleMode();
+
+  const groups = NAV_GROUPS.filter((g) => !g.proOnly || isPro);
 
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-card">
@@ -98,7 +141,7 @@ export function Sidebar() {
         </div>
       </div>
       <nav className="flex flex-1 flex-col gap-4 p-3">
-        {NAV_GROUPS.map((group) => (
+        {groups.map((group) => (
           <div key={group.labelKey}>
             <p className="mb-1 px-3 text-[11px] font-medium uppercase tracking-wider text-text-tertiary">
               {t(group.labelKey)}
@@ -106,6 +149,8 @@ export function Sidebar() {
             <div className="flex flex-col gap-0.5">
               {group.items.map(({ href, labelKey, icon: Icon }) => {
                 const active = pathname === href || pathname.startsWith(`${href}/`);
+                const label =
+                  href === "/playground" && isPro ? t("nav.playground") : t(labelKey);
                 return (
                   <Link
                     key={href}
@@ -118,7 +163,7 @@ export function Sidebar() {
                     )}
                   >
                     <Icon className="h-4 w-4" />
-                    {t(labelKey)}
+                    {label}
                   </Link>
                 );
               })}
@@ -133,17 +178,21 @@ export function Sidebar() {
 export function Topbar() {
   const { toggle } = useThemeToggle();
   const { t } = useI18n();
+  const { isPro } = useConsoleMode();
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur">
       <div className="flex items-center gap-3">
         <span className="text-sm text-muted-foreground">{t("shell.businessLine")}</span>
         <GroupSwitcher />
-        <Badge variant={USE_MOCK ? "warning" : "success"}>
-          {USE_MOCK ? "Mock" : "API"}
-        </Badge>
+        {isPro && (
+          <Badge variant={USE_MOCK ? "warning" : "success"} className="text-[10px]">
+            {USE_MOCK ? "Mock" : "API"}
+          </Badge>
+        )}
       </div>
       <div className="flex items-center gap-2">
+        <ModeSwitcher />
         <LanguageSwitcher />
         <button
           type="button"
