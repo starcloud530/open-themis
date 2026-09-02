@@ -7,7 +7,7 @@
   "dependencies": {
     "@themis/contracts": "workspace:*",
     "@themis/mocks": "workspace:*",
-    "mongodb": "^7.5.0"
+    "mongodb": "^7.6.0"
   },
   "devDependencies": {
     "mongodb-memory-server": "^10.2.0"
