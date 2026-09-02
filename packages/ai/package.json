@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@desert-ant-labs/tongue": "^0.1.2",
+    "@desert-ant-labs/tongue": "^3.1.0",
     "@themis/contracts": "workspace:*",
     "zod": "^3.24.0"
   }
