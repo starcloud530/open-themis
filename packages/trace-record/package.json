@@ -6,6 +6,6 @@
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@themis/contracts": "workspace:*",
-    "mongodb": "^7.5.0"
+    "mongodb": "^7.6.0"
   }
 }
